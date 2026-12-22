@@ -11,12 +11,16 @@ You are collaborating with the repository owner and another AI coding assistant 
 6. Propose module architecture, permission matrix, threat model, milestones, and Android platform constraints.
 7. Start with the smallest useful, buildable foundation task after inspection. Keep app name and mascot decisions open.
 
-## Collaboration protocol
+## Collaboration protocol and current ownership split
 - PROJECT_BRIEF.md is the canonical product requirements document.
-- Another AI may also update this repo. Re-inspect recent commits before editing; do not conflict with work already committed.
-- Use focused feature branches and commits/PRs where practical.
-- Keep docs/IMPLEMENTATION_STATUS.md current so another agent can continue.
-- Do not assume you can directly message the other AI. Coordinate through repository files, commits, issues, and PR comments.
+- Nikhil is product owner and approves product decisions and merges.
+- ChatGPT owns the pure Kotlin `core/` implementation and its tests on `chatgpt/core-foundation`.
+- Claude owns the Android `app/` implementation and UI integration. Do not edit ChatGPT-owned `core/` files unless Nikhil explicitly changes ownership.
+- ChatGPT has added the initial root Gradle configuration and `:core` module. Claude should add `:app` to `settings.gradle.kts` when starting the Android app, preserving `:core`; coordinate any root build-file changes through `CHATGPT_PROGRESS.md` / PR comments.
+- `CHATGPT_PROGRESS.md` is the shared handoff log: read it before work and update it after meaningful changes with files, rationale, verification, blockers, and exact next steps.
+- `docs/IMPLEMENTATION_STATUS.md` remains the overall project status owned by the team; keep it aligned with the progress log.
+- Re-inspect latest commits and working-tree state before editing; use focused branches and PRs. Do not overwrite another agent's work.
+- Do not assume you can directly message the other AI. Coordinate through repository files, commits, and PR comments.
 - Do not invent unresolved product decisions; document questions for the owner.
 
 ## Non-negotiable requirements
