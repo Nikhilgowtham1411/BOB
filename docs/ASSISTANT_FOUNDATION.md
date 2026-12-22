@@ -82,7 +82,65 @@ Claude should align names and packages with the actual implementation and docume
 
 All actions pass through one policy gate. The model must never call Android APIs directly.
 
-## 6. Voice session behavior
+## 6. Context-aware communication assistant
+
+BOB should help the owner manage incoming communication while the owner is working, sleeping, driving, or otherwise unavailable. This is a core assistant workflow, not a sticker or UI feature.
+
+### Incoming message workflow
+
+1. Receive only notifications from apps and people the owner has explicitly allowed, using Android's user-enabled notification access where supported.
+2. Identify the sender and app from notification metadata; do not assume message content is always available.
+3. Summarize or read the incoming message aloud only when the owner's chosen privacy mode permits it. Respect lock-screen privacy and quiet hours.
+4. Ask the owner what to do when a response or decision is needed. Accept natural spoken instructions in Tanglish/English.
+5. Convert the owner's instruction into a reply draft or a specific safe action.
+6. Read back the proposed reply when required by the owner's confirmation settings.
+7. Send only through an officially supported app/API flow and only under the permission/confirmation rules below.
+8. Report whether the reply was actually sent, queued, opened as a draft, or could not be sent. Never claim delivery unless the platform provides that status.
+
+### Example: busy at work
+
+- Incoming: “Hi Nikhil, can we talk now?”
+- BOB tells the owner: “Nikhil, Ravi nunchi message vachindi: ‘Can we talk now?’ Em reply ivvali?”
+- Owner says: “Nenu work lo busy ga unna ani cheppu. Important aithe message pettamani cheppu.”
+- BOB prepares: “Nikhil ippudu work lo busy ga unnadu. Important aithe message pettandi; avasaram aithe nenu alert chesthaanu.”
+- BOB shows/reads the exact draft and sends only after the configured approval rule is satisfied.
+- BOB confirms the actual result to the owner.
+
+### Example: sleeping / quiet time
+
+- Owner enables a scheduled sleep or Do Not Disturb status.
+- Incoming message arrives. BOB can remain quiet, show a discreet notification, or read it only if the owner explicitly enabled that behavior.
+- If the owner has enabled a specific auto-reply rule for a selected person/app/time window, BOB may send the pre-approved neutral template: “Nikhil ippudu rest teesukuntunnadu. Emergency aithe call cheyyandi.”
+- Do not infer that the owner is asleep merely because the phone is idle, charging, or screen-off. Use manual status or a clearly configured schedule.
+- Emergency/priority exceptions must be explicitly configured by the owner; BOB must not invent what counts as an emergency.
+
+### Voice commands and execution
+
+The owner can say things such as:
+- “Busy ani reply ivvu.”
+- “Important aithe naaku alert cheyyi.”
+- “Ee person ki ippudu reply vaddu.”
+- “Message ni read cheyyi.”
+- “Draft prepare cheyyi, send cheyyaku.”
+- “Auto reply off cheyyi.”
+- “Amma messages matram urgent ga notify cheyyi.”
+
+BOB must resolve pronouns and follow-ups against the active sender/message, but ask one clarification if the recipient or intended action is ambiguous. “Cancel”, “vaddu”, or a correction must stop a pending send before execution.
+
+### Auto-reply policy and safeguards
+
+- Default behavior is **draft and ask**; no silent auto-send by default.
+- The owner may explicitly create narrow auto-reply rules by app, selected contact/group, schedule/status, exact approved template, and priority exceptions.
+- Never auto-send a newly generated or model-invented message. Auto-send only the exact template the owner approved for that rule.
+- For any one-off custom reply, require the owner to approve the final text and recipient before sending.
+- Never send to a guessed contact or an unclear thread.
+- If notification access, reply action, or app integration is unavailable, explain the limitation and offer a draft/share/official compose flow.
+- Notification access is sensitive: opt-in, explain what metadata/content may be visible, allow per-app filtering, and provide a visible disable control.
+- Do not bypass app security, read private app databases, scrape protected content, or claim universal WhatsApp/Telegram support. Capability depends on each app's notification and supported reply actions.
+- Do not expose message contents on the lock screen or aloud when the owner has selected private mode.
+- Keep an action audit log with sender/app, chosen rule, approved template identifier, time, and result; avoid retaining full message bodies by default.
+
+## 7. Voice session behavior
 
 - Start with explicit tap-to-talk and a visible listening state.
 - Put speech recognition and TTS behind adapters.
@@ -93,7 +151,7 @@ All actions pass through one policy gate. The model must never call Android APIs
 - Report recognizer/TTS unavailable, permission denied, and provider errors clearly.
 - Continuous sessions and wake word come later after battery, privacy, platform, and reliability evaluation.
 
-## 7. Memory and privacy
+## 8. Memory and privacy
 
 - Separate short-lived conversation context from persistent memory.
 - Persistent memory is user-controlled: inspect, edit, delete, export, pause, and clear.
@@ -103,7 +161,7 @@ All actions pass through one policy gate. The model must never call Android APIs
 - Cloud model use, if added, is optional, off by default, and discloses exactly what is sent.
 - Permission denial must leave the rest of the app usable.
 
-## 8. Milestone sequence and acceptance
+## 9. Milestone sequence and acceptance
 
 ### M0 — Foundation contracts and baseline
 - Inspect repository, branches, ownership, and build environment.
@@ -142,7 +200,7 @@ All actions pass through one policy gate. The model must never call Android APIs
 
 Sticker integration remains deferred until separately prioritized by the owner.
 
-## 9. Required tests
+## 10. Required tests
 
 - Tanglish and English normalization with code-switching.
 - Negation and self-correction: “call chey” then “vaddu, cancel”.
@@ -156,7 +214,7 @@ Sticker integration remains deferred until separately prioritized by the owner.
 - Memory pause, delete, export, and no-save behavior.
 - No raw private content in diagnostics.
 
-## 10. Open owner decisions
+## 11. Open owner decisions
 
 Do not decide these without Nikhil:
 - Local-only vs offline-first with optional cloud model.
@@ -166,6 +224,6 @@ Do not decide these without Nikhil:
 - Which Android actions are enabled by default.
 - Mascot design and whether/when it appears.
 
-## 11. Handoff to implementation owner
+## 12. Handoff to implementation owner
 
 Claude owns core/ and app/ during milestone 1. This document is a product/architecture plan, not permission for ChatGPT to edit those paths. Claude should read it before implementation, inspect the current repo, adapt contracts to the actual codebase, and update docs/IMPLEMENTATION_STATUS.md with exact build/test outcomes.
