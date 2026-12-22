@@ -80,4 +80,4 @@ Status: initial pure Kotlin core skeleton committed. No Android app exists on th
 ### 2026-12-22 — Initial core foundation
 - Added root Gradle config, pure Kotlin :core module, typed contracts, deterministic orchestrator, session state machine and five unit tests.
 - Updated ownership: ChatGPT = core/; Claude = app/.
-- Verification: main Kotlin sources compiled with local kotlinc; Gradle/JUnit/Android tests not run.
+- Verification: main Kotlin sources compiled with local kotlinc before a final routing-precedence-only edit; Gradle/JUnit/Android tests not run. The final edit moves reply-intent detection ahead of the generic busy keyword so “busy ani reply ivvu” is treated as a reply request.
