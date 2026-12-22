@@ -14,7 +14,7 @@ This file is the shared handoff board. Update it when ownership or status change
 
 - `claude/milestone-1`: Claude's milestone 1 working branch.
 - `chatgpt/docs-tanglish-stickers`: documentation contribution; PR #2 targets `claude/milestone-1`.
-- `chatgpt/codespaces-setup`: this Codespaces configuration and collaboration guide; PR will target `claude/milestone-1`.
+- `chatgpt/codespaces-setup`: this Codespaces configuration and collaboration guide; PR #3 targets `claude/milestone-1`.
 
 ## Collaboration rules
 
@@ -32,7 +32,7 @@ This file is the shared handoff board. Update it when ownership or status change
 |---|---|---|
 | Milestone 1 Android foundation | Claude | In progress; see `docs/IMPLEMENTATION_STATUS.md` |
 | Tanglish regression corpus and Sticker Studio study | ChatGPT | PR #2 open |
-| Codespaces dev container and collaboration guide | ChatGPT | PR in preparation |
+| Codespaces dev container and collaboration guide | ChatGPT | PR #3 open |
 | Product decisions and real-device validation | Nikhil | Ongoing |
 
 ## Handoff template
