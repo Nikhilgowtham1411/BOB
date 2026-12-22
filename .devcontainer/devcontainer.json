@@ -1,0 +1,26 @@
+{
+  "name": "BOB Android and Kotlin",
+  "image": "mcr.microsoft.com/devcontainers/java:1-17-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/akhildevelops/devcontainer-features/android-cli:latest": {
+      "PACKAGES": "platform-tools,platforms;android-36,build-tools;36.0.0"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "fwcd.kotlin",
+        "vscjava.vscode-gradle",
+        "GitHub.vscode-pull-request-github",
+        "anthropic.claude-code"
+      ],
+      "settings": {
+        "java.configuration.updateBuildConfiguration": "automatic",
+        "gradle.nestedProjects": true
+      }
+    }
+  },
+  "postCreateCommand": "bash -lc 'java -version && sdkmanager --version && gh --version'",
+  "remoteUser": "vscode"
+}
