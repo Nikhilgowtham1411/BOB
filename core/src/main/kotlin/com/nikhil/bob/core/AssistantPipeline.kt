@@ -20,14 +20,14 @@ class IntentRouter {
         if (containsAny(text, "cancel", "vaddu", "aapu", "stop")) {
             return IntentResult(IntentType.CANCEL_PENDING_ACTION, 0.98)
         }
-        if (containsAny(text, "busy", "work lo unna", "work lo busy")) {
-            return IntentResult(IntentType.SET_BUSY_STATUS, 0.82)
-        }
         if (containsAny(text, "reply ivvu", "reply prepare", "draft prepare", "message draft")) {
             val intent = if (containsAny(text, "send chey", "send it", "pampinchu")) {
                 IntentType.SEND_MESSAGE
             } else IntentType.PREPARE_REPLY
             return IntentResult(intent, 0.86)
+        }
+        if (containsAny(text, "busy", "work lo unna", "work lo busy")) {
+            return IntentResult(IntentType.SET_BUSY_STATUS, 0.82)
         }
         return IntentResult(IntentType.CONVERSATION, 0.55)
     }
