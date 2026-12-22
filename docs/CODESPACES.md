@@ -59,6 +59,7 @@ For live co-editing with another human, VS Code Live Share is a separate optiona
 
 ## Important limitations
 
+- The Android SDK is installed through a community-maintained Dev Container Feature (`akhildevelops/devcontainer-features/android-cli`), not an official GitHub feature. Review its installation source and permissions before building the container; replace it with a pinned, audited installer if your security policy requires that.
 - Codespaces is a cloud development environment, not an Android emulator with guaranteed hardware acceleration. Use a physical Android device for final microphone, camera, Bluetooth, notification, and background-service testing.
 - Codespaces usage can consume the account's included compute/storage quota or incur charges. Review the cost shown by GitHub before creating a larger machine, and stop the Codespace when finished.
 - Do not commit signing keys, keystores, local.properties, API tokens, personal data, or Anthropic credentials.
