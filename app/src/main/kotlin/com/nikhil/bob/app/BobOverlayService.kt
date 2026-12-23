@@ -132,6 +132,46 @@ class BobOverlayService : AccessibilityService() {
     private fun openNotificationsSettings() {
         startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+
+    private fun replyToNotification(key: String, message: String) {
+        val item = NotificationInboxRepository.get(this).find(key) ?: return
+        val capability = item.actions.firstOrNull { it.freeForm && it.remoteInputKeys.isNotEmpty() }
+        if (capability == null) {
+            brain.notice = "Ee notification ki quick-reply action ledu. WhatsApp open chesi manual ga reply chey."
+            render?.invoke()
+            return
+        }
+        val proposal = brain.prepareNotificationReply(key, capability.label, message)
+        if (proposal == null) {
+            brain.notice = "Reply draft create cheyyalekapoya."
+            render?.invoke()
+            return
+        }
+        render?.invoke()
+    }
+
+    private fun confirmNotificationReply(key: String) {
+        val item = NotificationInboxRepository.get(this).find(key) ?: return
+        val capability = item.actions.firstOrNull { it.freeForm && it.remoteInputKeys.isNotEmpty() } ?: return
+        val draft = brain.pendingNotificationReply ?: return
+        runCatching {
+            val remoteInputs = item.actions.first { it === capability }
+            val remote = android.app.RemoteInput.Builder(capability.remoteInputKeys.first())
+                .setLabel("Reply")
+                .build()
+            val fillIn = Intent()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(remote), fillIn, android.os.Bundle().apply {
+                putCharSequence(capability.remoteInputKeys.first(), draft.message)
+            })
+            capability.pendingIntent.send(this, 0, fillIn)
+            brain.clearPendingNotificationReply()
+            brain.notice = "Reply action ki draft handoff chesa. App result verify cheyyaledu."
+        }.onFailure {
+            brain.notice = "Quick reply fail ayyindi. Message send avvaledu ani verify chey."
+        }
+        render?.invoke()
+    }
+
     fun refreshNotifications(){ render?.invoke() }
     fun closePanel(){
         val view=panel?:return
