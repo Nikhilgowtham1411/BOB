@@ -1,14 +1,9 @@
 package com.nikhil.bob.app
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Intent
-import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import androidx.core.app.NotificationCompat
 
 /**
  * Optional notification bridge. Notification text is processed locally and never forwarded
