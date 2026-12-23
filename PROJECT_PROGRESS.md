@@ -120,6 +120,17 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — ChatGPT: opt-in local notification inbox foundation
+- Branch: `chatgpt/notifications-local`, based on Claude `claude/assistant-v2` PR #9 head.
+- Added `app/src/main/kotlin/com/nikhil/bob/app/BobNotificationListener.kt`: Android `NotificationListenerService` that extracts notification title and preview locally, indexes items in process memory, and retains any Android RemoteInput reply capability in memory.
+- Updated manifest to register the listener behind `BIND_NOTIFICATION_LISTENER_SERVICE`, added user-facing service labels/description, and updated this shared progress log.
+- Notification text is not logged, persisted to BOB chat/memory, or passed into Gemini. This is a local-only foundation.
+- Not complete: no user setup/toggle UI, no notification inbox in popup, no sender policy, no busy/status classification, no reply draft UI, and no RemoteInput reply execution. Do not call the feature finished.
+- Next: expose notification access settings; show recent items in popup; user selects a notification; prepare a reply locally; if Android exposes RemoteInput, send the draft through that action only after explicit user confirmation. Never invoke Send automatically.
+- Verification: no build, lint, emulator, or device test run. No success claim.
+- Privacy note: notification previews are sensitive; the listener must be explicitly enabled by the user and revocable from Android settings. Notification contents must remain excluded from cloud/model prompts.
+
+
 ### 2026-12-23 — Claude: CI result for `claude/assistant-v2`
 - Run 51313888423 (c114310) **failed to compile**: PR #8 had imported `android.provider.Settings` and `Intent` in `MainActivity.kt`, clashing with Claude's imports and the app's `Settings` class. Fixed in a8559f3 by removing the unaliased and duplicate imports. That commit lacked this log entry, which is recorded here.
 - Run 51315240297 (a8559f3) **succeeded**: core 31 passed, 0 failed; lint and debug build; permission check; `DeviceTest` `OK (1 test)` on API 30 and API 34 emulators (bubble, popup, `unava` reply, timer opens clock, open Settings, `back po`). APK published as `test-build`.
