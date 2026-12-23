@@ -120,6 +120,10 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — Claude: show test results in CI (`claude/core-app`)
+- File: `core/build.gradle.kts` (`testLogging`). Why: Gradle prints nothing for passing tests, so CI could not show how many ran.
+- Previous commit 'feat: Android app and unified assistant core': Actions run 51238902910 **succeeded** (`./gradlew :core:test :app:lintDebug :app:assembleDebug`, plus the no-INTERNET check). Pre-release `test-build` holds the APK. No device test yet.
+
 ### 2026-12-23 — Claude: Android app + merged core (branch `claude/core-app`, stacked on `chatgpt/core-foundation`)
 
 **Status:** code complete for this slice. Core tests pass locally. Gradle/Android build: see "Verification".
