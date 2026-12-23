@@ -5,4 +5,5 @@
     <string name="bob_accessibility_description">Shows the BOB bubble over other apps. When you give a command, BOB reads the screen and taps or types inside Instagram, YouTube or WhatsApp, and can go back or swipe. It never presses send, call, pay or delete.</string>
     <string name="bob_notification_listener">BOB notification reader</string>
     <string name="bob_notification_access_description">Reads notification title and preview text locally to help you understand incoming messages. Message content is not sent to AI services or stored in conversation history. You can revoke access in Android settings.</string>
+    <string name="bob_notification_access_description">Optional notification access. BOB reads sender and preview locally for display in your assistant popup. Notification content is not sent to AI services. Disable access any time in Android settings.</string>
 </resources>
