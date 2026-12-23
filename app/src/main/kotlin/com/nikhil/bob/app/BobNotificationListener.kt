@@ -106,28 +106,3 @@ class NotificationInboxRepository private constructor() {
         @Synchronized fun clear() { instance?.entries?.clear(); instance = null }
     }
 }
-
-/** Small local notification so the user can open BOB when a notification arrives while busy. */
-object BobNotificationNudge {
-    private const val CHANNEL = "bob-notifications"
-    fun show(context: android.content.Context, sender: String, message: String) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "BOB notifications", NotificationManager.IMPORTANCE_DEFAULT),
-            )
-        }
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0,
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("BOB · $sender")
-            .setContentText(message.take(120))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(sender.hashCode(), notification)
-    }
-}
