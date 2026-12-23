@@ -120,6 +120,12 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — Claude: CI result for `claude/assistant-v2`
+- Run 51313888423 (c114310) **failed to compile**: PR #8 had imported `android.provider.Settings` and `Intent` in `MainActivity.kt`, clashing with Claude's imports and the app's `Settings` class. Fixed in a8559f3 by removing the unaliased and duplicate imports. That commit lacked this log entry, which is recorded here.
+- Run 51315240297 (a8559f3) **succeeded**: core 31 passed, 0 failed; lint and debug build; permission check; `DeviceTest` `OK (1 test)` on API 30 and API 34 emulators (bubble, popup, `unava` reply, timer opens clock, open Settings, `back po`). APK published as `test-build`.
+- Screenshots are uploaded as run artifacts; Claude's workspace could not download them, so they were not visually reviewed.
+- Still untested: real phone, microphone, Instagram/YouTube/WhatsApp navigation, Gemini with a real key.
+
 ### 2026-12-23 — Claude: working popup, in-app navigation, optional AI (`claude/assistant-v2`)
 
 **Trigger:** owner's device test showed the build behaved like a command bot ("WhatsApp lo personal notes ... open chesi say hi" and "unava" were not understood).
