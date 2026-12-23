@@ -120,6 +120,46 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — Claude: Android app + merged core (branch `claude/core-app`, stacked on `chatgpt/core-foundation`)
+
+**Status:** code complete for this slice. Core tests pass locally. Gradle/Android build: see "Verification".
+
+**Why a new branch:** it keeps ChatGPT's history underneath and merges no open PR (Nikhil approves merges).
+
+**What was implemented**
+| Files | What and how |
+|---|---|
+| `core/src/main/kotlin/com/nikhil/bob/core/` | `Contracts`, `Language` (+`Transliterator`), `IntentRouter`, `ActionPlanner`, `Orchestrator`, `Session`, `Memory`, `ResponseEngine`, `AppMatcher`. Flow: normalize -> route -> fill slots / follow-up -> proposal -> `confirm(id)` -> app executes -> `report(result)`. Names are mapped in `docs/CONTRACTS.md`. |
+| `core/src/test/...` | 24 tests: negation, correction, slot filling, stale/single-use confirmation, memory pause, Telugu script. |
+| `app/` | Compose chat, speech input, TTS, AES-GCM storage (Android Keystore), confirmation card, app/dialer/SMS/timer/alarm/share intents, settings, memory edit/delete/export. No INTERNET permission. |
+| `gradle*`, `settings.gradle.kts`, `build.gradle.kts`, `.github/workflows/android.yml` | Wrapper 8.14.3, AGP 8.7.3, `:app` added next to `:core`. CI tests, lints, builds, checks the APK has no INTERNET permission, publishes pre-release `test-build`. |
+
+**Changes to ChatGPT's code, and why**
+- Removed `AssistantModels.kt`, `AssistantPipeline.kt`, `AssistantPipelineTest.kt` and replaced them with the files above (same package). Claude had written a second core in parallel; two cores cannot coexist. The replacement adds Telugu script support, slot filling, corrections, follow-ups, numeric/time parsing and proposal ids.
+- Kept from ChatGPT: the package name, group/version, Kotlin 2.1.20, the JUnit 5 + `kotlin.test` setup, `aapu`/`stop` as cancel words, "busy ani reply ivvu" creating a draft that needs confirmation, and draft-never-send.
+- Differences to review: a status phrase ("busy ga unna") now applies at once without confirmation (local and reversible); a custom reply instruction is not passed to a composer yet, only status templates; the state machine is event-based (`SessionController.on`) instead of `transitionTo`.
+- `rootProject.name` stays `BOB`.
+
+**Reasoning and alternatives**
+- Keyword rules, not a model: offline and testable. A model can replace `ResponseEngine`; routing would need its own adapter.
+- One encrypted JSON file, not Room: little data, fewer dependencies.
+- Mascot and overlay left out, following "foundation before UI extras".
+
+**Verification**
+- Passed: `core` sources and tests compiled with the Kotlin 2.0.21 compiler bundled in Gradle 8.14.3, run with a small local `kotlin.test` stand-in: `passed=24 failed=0`. This is not a JUnit/Gradle run.
+- Not run locally: Gradle, Android build, lint (Claude's workspace cannot reach Google Maven). GitHub Actions does these; result not yet observed at this commit.
+- Not done: any device or emulator test. Voice behaviour is unverified.
+
+**Known issues / pending**
+- No contacts access: calls and messages need a number.
+- "Draft but don't send" is treated as cancel.
+- Barge-in is tap-to-interrupt.
+- Context-aware notification workflows (foundation doc section 6, PR #4) are not started.
+- PR #2 (test corpus, sticker study) and PR #3 (Codespaces) are not included.
+- `main` has its own `docs/ARCHITECTURE.md` (80bf8f8) that will conflict with this line's version at merge time.
+
+**Next:** get CI green, device test on the OnePlus 13, then turn the rest of PR #2's corpus into tests.
+
 ### 2026-12-22 — Canonical shared log established
 - Consolidated the previous `CHATGPT_PROGRESS.md` implementation record into this file.
 - Recorded ChatGPT's core/build/test work and the specific coordination-document edits made to `CLAUDE_HANDOFF.md` and `AGENT_TASKS.md`, including why the initial ownership split is being corrected.
