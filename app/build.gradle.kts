@@ -9,7 +9,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.nikhil.bob"
-        minSdk = 26
+        minSdk = 23
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
         versionName = "0.1.$versionCode"

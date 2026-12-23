@@ -136,7 +136,7 @@ class IntentRouter {
         val topic = when {
             has(t, "help|em cheyagalav|em chestav|what can you do") -> return result(IntentType.HELP)
             has(t, "time entha|enta time|entha time|what time|what is the time|time cheppu") -> return result(IntentType.TIME)
-            has(t, "ela unna\\w*|how are you") -> "how"
+            has(t, "ela unna\\w*|unava|unnava|how are you|are you there") -> "how"
             has(t, "bagunna\\w*|baagunna\\w*") -> "good"
             has(t, "bore|boar|tired|alasipoy\\w*|sad|baadha\\w*|badha\\w*") -> "low"
             has(t, "thanks|thank you|thank yoo") -> "thanks"

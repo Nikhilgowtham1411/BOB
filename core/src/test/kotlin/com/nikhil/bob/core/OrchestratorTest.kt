@@ -147,4 +147,10 @@ class OrchestratorTest {
         bot.report(ActionResult(ActionStatus.FAILED, "Open avvaledu."))
         assertEquals(SessionState.ERROR, bot.session.state)
     }
+
+    @Test fun commonPresencePhrasesAreRecognized() {
+        assertTrue(say("unava").replyText.contains("Nenu bagunna"))
+        assertTrue(say("unnava").replyText.contains("Nenu bagunna"))
+        assertTrue(say("are you there").replyText.contains("Nenu bagunna"))
+    }
 }

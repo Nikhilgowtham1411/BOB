@@ -120,6 +120,18 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — ChatGPT: voice compatibility and conversational fallback repair
+- Branch: `chatgpt/voice-and-conversation-fix`, rebased logically on latest Claude app branch head `d8a1f8f59bf32d2adf22575c375497a774a69be3`.
+- Files changed: `app/src/main/kotlin/com/nikhil/bob/app/Voice.kt`, `core/src/main/kotlin/com/nikhil/bob/core/IntentRouter.kt`, `core/src/main/kotlin/com/nikhil/bob/core/ResponseEngine.kt`, `core/src/test/kotlin/com/nikhil/bob/core/OrchestratorTest.kt`, `app/build.gradle.kts`, `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`, and this log.
+- Voice: replaced the API-31-only on-device recognizer requirement with Android's standard `SpeechRecognizer.createSpeechRecognizer` service, available since API 8. Added service availability/start failure handling, recognizer cleanup, useful error messages for common failures, Telugu language preference, partial-result request and offline preference handling.
+- Compatibility: lowered `minSdk` from 26 to 23 (Android 6.0+). This is broader support, not literally every Android version.
+- Conversation: recognize `unava`, `unnava` and `are you there` as presence/small-talk prompts. Unknown requests now receive a useful clarification instead of the same generic help fallback.
+- Privacy: clarified that Android's offline recognition flag is a preference, not a guarantee; the installed speech provider may use network processing. BOB itself still has no INTERNET permission.
+- Reasoning: standard Android speech service is the broadest native route across supported Android releases; requiring API-31's on-device service excluded devices that still have the older standard speech service. A truly independent offline recognizer would require bundling a speech model and language packs; a cloud AI assistant requires explicit network/privacy opt-in.
+- Verification: no local Gradle/Android build, emulator test or physical-device test was run in this session. The new core regression test has not yet been executed. Do not treat this PR as build-verified until CI completes.
+- Remaining: test on API 23, 26, 30, 31+ devices; verify Telugu and Tanglish recognition, offline packs, TTS, microphone permission/privacy switch; then implement model-backed conversation with explicit cloud opt-in and deterministic action safety. Notification reading and app-specific reply integration are still not implemented.
+
+
 ### 2026-12-23 — ChatGPT review of Claude's unified core and Android app (PR #6)
 - Reviewed branch `claude/core-app` at `3e9626312bed0d2a267d7757b96332a732196600`, including the newest progress entries, PR patch, core contracts/router/planner/orchestrator/session/memory, Android ViewModel/actions/voice/store/manifest, Gradle configuration, tests and CI workflow.
 - **No duplicate implementation created.** Claude's replacement core is the single current implementation in package `com.nikhil.bob.core`; the earlier `AssistantModels.kt` / `AssistantPipeline.kt` implementation is removed on this branch.
