@@ -120,6 +120,19 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — ChatGPT: notification listener + local inbox foundation (incomplete)
+- Branch: `chatgpt/notifications-local`, based on Claude's `claude/assistant-v2` (PR #9). Existing #7/#8/#9 work was reused; no second core was created.
+- Added `app/src/main/kotlin/com/nikhil/bob/app/BobNotificationListener.kt`: opt-in Android NotificationListenerService reads only notification title, visible preview text and exposed RemoteInput metadata. It indexes notifications in process memory; it does not write preview bodies into BOB's encrypted chat/memory store and does not send them to Gemini.
+- Updated `app/src/main/AndroidManifest.xml` to register the listener protected by `BIND_NOTIFICATION_LISTENER_SERVICE`; added labels/privacy description in `strings.xml`.
+- Updated `BobOverlayService.kt` to show a recent-notifications preview and provide a button to Android notification-listener settings.
+- Updated the listener to clear its in-memory notification index when notification access disconnects or the service is destroyed. Removed an unused local notification nudge helper.
+- **Not implemented yet:** sender-specific busy/important policy, notification selection UI, AI/local draft generation from a selected notification, RemoteInput reply execution, notification grouping/duplicate control and test coverage. No reply is automatically sent.
+- **Design reasoning:** Notification previews are sensitive data, so process-memory only is the initial default. User must explicitly grant notification access in Android settings and can revoke it. No raw preview text enters the optional cloud AI path. The Android notification action's PendingIntent remains in memory only and should only be invoked following explicit user confirmation.
+- **Important review note:** the popup currently displays notification preview text, so it is visible on screen while the user opens the popup. It is not persisted or sent to a model. A hide-preview / sender-only mode should be added before release.
+- **Verification:** no Gradle build, lint, unit test, emulator or physical-device test has been run for this branch. No build status is claimed. CI and Android settings opt-in flow must be tested.
+- **Next steps:** add clear permission status/revoke navigation, notification grouping, sender identity display, user-selectable notification context, local reply draft generation, then RemoteInput action with a confirmation prompt. Verify that clicking confirm invokes only the exposed reply PendingIntent and never presses a send control in the app UI.
+
+
 ### 2026-12-23 — ChatGPT: opt-in local notification inbox foundation
 - Branch: `chatgpt/notifications-local`, based on Claude `claude/assistant-v2` PR #9 head.
 - Added `app/src/main/kotlin/com/nikhil/bob/app/BobNotificationListener.kt`: Android `NotificationListenerService` that extracts notification title and preview locally, indexes items in process memory, and retains any Android RemoteInput reply capability in memory.
