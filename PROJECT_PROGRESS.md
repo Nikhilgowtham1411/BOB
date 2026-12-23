@@ -120,6 +120,20 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — ChatGPT: first always-available BOB overlay slice + product acceptance bar
+- Branch: `chatgpt/always-on-assistant-overlay`, based on the current `claude/core-app` branch snapshot.
+- Files added: `app/src/main/kotlin/com/nikhil/bob/app/BobOverlayService.kt`, `app/src/main/res/xml/bob_accessibility_service.xml`, `docs/PRODUCT_ACCEPTANCE.md`.
+- Files modified: `app/src/main/AndroidManifest.xml`, `app/src/main/res/values/strings.xml`, `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`.
+- What: added a user-enabled Android AccessibilityService that displays a movable BOB bubble using `TYPE_ACCESSIBILITY_OVERLAY`. The Settings screen now links to Android Accessibility settings so the user can enable it. Tapping the bubble launches BOB.
+- Why: BOB must be available while the user is inside other apps; requiring the user to leave the current app and manually launch BOB defeats the assistant concept.
+- Design/privacy: use the accessibility overlay window type so a separate `SYSTEM_ALERT_WINDOW` permission is not required. The service config sets `canRetrieveWindowContent=false`; this initial slice does not inspect screen content, click controls in other apps, or collect typed text. The user must explicitly enable the service in Android settings and can disable it there.
+- Product direction: added `docs/PRODUCT_ACCEPTANCE.md` defining the acceptance bar for always-available assistant surface, voice reliability, real multi-turn Telugu/Tanglish conversation, in-app navigation (e.g. Instagram -> Reels), safe Android actions and notification intelligence.
+- Important incomplete items: bubble tap currently opens the full BOB activity; it is not yet an in-overlay chat/voice composer. This slice does not navigate inside Instagram or other apps. In-app navigation requires a separately scoped, user-enabled accessibility interaction layer or supported app deep links, with target verification and clear permission explanation. The current core remains rule-based, not a model-backed assistant. Notification integration remains unimplemented.
+- Verification: no Gradle build, lint, emulator or physical-device test was run in this session. CI must run `:core:test :app:lintDebug :app:assembleDebug`. The service and manifest integration must be checked on devices across the declared API range before release.
+- Next: make the bubble expand into a compact overlay composer with mic/text; implement verified, opt-in accessibility navigation for selected app destinations (start with Instagram Reels); add regression tests for command-to-navigation behavior; then build the model-backed conversation layer with an explicit network/privacy choice.
+- No existing core was duplicated or replaced.
+
+
 ### 2026-12-23 — ChatGPT review of Claude's unified core and Android app (PR #6)
 - Reviewed branch `claude/core-app` at `3e9626312bed0d2a267d7757b96332a732196600`, including the newest progress entries, PR patch, core contracts/router/planner/orchestrator/session/memory, Android ViewModel/actions/voice/store/manifest, Gradle configuration, tests and CI workflow.
 - **No duplicate implementation created.** Claude's replacement core is the single current implementation in package `com.nikhil.bob.core`; the earlier `AssistantModels.kt` / `AssistantPipeline.kt` implementation is removed on this branch.

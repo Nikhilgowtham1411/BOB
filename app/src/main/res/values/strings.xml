@@ -1,4 +1,6 @@
 <resources>
     <!-- Placeholder until the owner picks a name. -->
     <string name="app_name">BOB</string>
+    <string name="bob_overlay_service">BOB floating assistant</string>
+    <string name="bob_accessibility_description">Shows a movable BOB shortcut over other apps. It does not read screen content or perform actions in other apps in this version.</string>
 </resources>
