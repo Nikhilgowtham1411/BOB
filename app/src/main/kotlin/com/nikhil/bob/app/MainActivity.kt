@@ -172,8 +172,8 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
         Toggle("Replies matladali", "", s.speakReplies) { v -> set { it.copy(speakReplies = v) } }
         Toggle("Continuous session", "Reply tarvatha malli vintundi. Stop tho aapu.", s.continuous) { v -> set { it.copy(continuous = v) } }
         Toggle(
-            "System speech service",
-            "Phone speech app (e.g. Google) vaadutundi. Nee audio daani server ki vellochu.",
+            "Prefer online speech service",
+            "Off unte offline recognition prefer chestundi. Phone speech provider batti audio network ki vellachu.",
             s.systemRecognizer,
         ) { v -> set { it.copy(systemRecognizer = v) } }
         Text("Speed %.1f".format(s.rate))
@@ -194,7 +194,7 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
 
         HorizontalDivider()
         Text("Privacy", style = MaterialTheme.typography.titleLarge)
-        Text("Ee app ki internet permission ledu. Data phone lo encrypted ga untundi. Speech and voice apps veru, vaati settings vaatike.")
+        Text("BOB ki direct internet permission ledu. Voice recognition Android system speech provider dwara jarugutundi; provider settings batti audio network ki vellachu. Local app data encrypted ga untundi.")
         Toggle("Memory pause", "Kotha facts save cheyyadu.", data.memoryPaused) { v -> vm.update { it.copy(memoryPaused = v) } }
         Text("Gurthunnavi (${data.memories.size})")
         data.memories.forEach { item ->

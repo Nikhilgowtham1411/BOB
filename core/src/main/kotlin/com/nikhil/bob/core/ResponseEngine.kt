@@ -38,8 +38,8 @@ class RuleResponseEngine : ResponseEngine {
             else -> Line("Explain cheyadam inka raadu. Ippudu chinna panulu matrame.", "వివరించడం ఇంకా రాదు.")
         }
         else -> Line(
-            "Adi naaku inka artham kaledu. \"help\" ani adugu, em cheyagalano cheptha.",
-            "అది నాకు ఇంకా అర్థం కాలేదు.",
+            "Nenu exact ga catch cheyyalekapoya. Inko sari simple ga cheppu — app open cheyyala, call/message cheyyala, timer/alarm pettala, leka just matladala?",
+            "నువ్వు చెప్పింది సరిగ్గా అర్థం కాలేదు. ఇంకోసారి సింపుల్ గా చెప్పు.",
         )
     }
 
