@@ -58,9 +58,19 @@ class BobNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        // Initial active notifications are imported too, without copying them to cloud.
         activeNotifications.orEmpty().forEach { onNotificationPosted(it) }
     }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        NotificationInboxRepository.clear()
+    }
+
+    override fun onDestroy() {
+        NotificationInboxRepository.clear()
+        super.onDestroy()
+    }
+
 }
 
 /** A reply action extracted from a notification. The PendingIntent remains local/in-memory. */
@@ -81,7 +91,7 @@ data class IncomingNotification(
     val actions: List<NotificationReplyCapability>,
 )
 
-/** In-memory notification index; message bodies are never written to persistent chat/memory. */
+/** In-memory notification index; it is cleared when listener disconnects. */
 class NotificationInboxRepository private constructor() {
     private val entries = linkedMapOf<String, IncomingNotification>()
     @Synchronized fun upsert(item: IncomingNotification) { entries[item.key] = item }
@@ -92,9 +102,8 @@ class NotificationInboxRepository private constructor() {
     companion object {
         @Volatile private var instance: NotificationInboxRepository? = null
         fun get(context: android.content.Context): NotificationInboxRepository =
-            instance ?: synchronized(this) {
-                instance ?: NotificationInboxRepository().also { instance = it }
-            }
+            instance ?: synchronized(this) { instance ?: NotificationInboxRepository().also { instance = it } }
+        @Synchronized fun clear() { instance?.entries?.clear(); instance = null }
     }
 }
 
