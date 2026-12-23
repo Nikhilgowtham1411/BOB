@@ -77,6 +77,9 @@ class IntentRouter {
 
     private fun action(n: Normalized): IntentResult? {
         val t = n.text
+        inApp(n)?.let { return it }
+        // "busy ga unna, important aithe message cheyamanu" is a status, not a message to send.
+        if (phoneNumber(t) == null && !has(t, "reply|riplai|draft")) status(t)?.let { return it }
         if (has(t, "timer")) return result(IntentType.TIMER, mapOf("seconds" to durationSeconds(t)?.toString()), "seconds")
         if (has(t, "alarm")) return result(IntentType.ALARM, mapOf("time" to clockTime(t)), "time")
         if (has(t, "remind|reminder|gurthu chey")) return result(IntentType.UNSUPPORTED, mapOf("what" to "reminder"))
@@ -102,6 +105,43 @@ class IntentRouter {
             ?.removePrefix("the ")
         if (app != null || t == "open chey" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
         return null
+    }
+
+    /** Commands about what happens inside an app. */
+    private fun inApp(n: Normalized): IntentResult? {
+        val t = n.text
+        if (Regex("^(?:(?:back|venakki|venakku)(?: ki)?(?: (?:po|vellu|ra))?|go back)$").matches(t)) return result(IntentType.BACK)
+        Regex("^(?:(next|taruvata|tarvatha|previous) (?:reel|video|short)s?(?: ki po| chupinchu| pettu)?|scroll(?: (down|up|chey|kindaki|paiki))?|(kindaki|paiki) (?:po|scroll chey))$")
+            .find(t)?.let { m ->
+                val back = m.groupValues.any { it == "previous" || it == "up" || it == "paiki" }
+                return result(IntentType.SCROLL, mapOf("direction" to if (back) "up" else "down"))
+            }
+        val apps = Destinations.byApp.keys.joinToString("|")
+        val places = Destinations.words.keys.joinToString("|")
+        Regex("^(?:open )?(?:($apps) (?:lo |open chesi )?)?(?:the )?($places)(?: (?:tab|section|page))?(?: (?:loki|ki|lo))?(?: (?:po|vellu|vellandi|open chey|chupinchu|pettu))?$")
+            .find(t)?.let { m ->
+                val place = Destinations.words.getValue(m.groupValues[2])
+                val app = m.groupValues[1].ifEmpty { Destinations.defaultApp[place] }
+                return result(IntentType.NAVIGATE, mapOf("app" to app, "destination" to place), "app")
+            }
+        return chat(n)
+    }
+
+    /** "WhatsApp lo personal notes ani untadi, adi open chesi hi cheppu". */
+    private fun chat(n: Normalized): IntentResult? {
+        val m = Regex("^whatsapp (?:lo|loni) (.+?)(?: ani unt\\w+| ani undi)?(?: chat)?(?: adi)? open (?:chesi|chey)(?: (.*))?$")
+            .find(n.text) ?: return null
+        val tail = m.groupValues[2].removePrefix("and ").trim()
+        val message = when {
+            tail.startsWith("say ") -> tail.removePrefix("say ")
+            else -> Regex("^(.+?) (?:ani )?(?:cheppu|pampu|pettu|type chey|rayi)$").find(tail)?.groupValues?.get(1)
+        }
+        // Restore the user's own capitalisation for the draft.
+        val asTyped = message?.let {
+            val at = n.original.lowercase().lastIndexOf(it)
+            if (at >= 0) n.original.substring(at, at + it.length) else it
+        }
+        return result(IntentType.CHAT, mapOf("chat" to m.groupValues[1], "message" to asTyped), "chat")
     }
 
     private fun person(t: String) = Regex("^(?:(?:please|naa) )?([\\p{L}]+?)(?: ki|ki) ").find(t)?.groupValues?.get(1)

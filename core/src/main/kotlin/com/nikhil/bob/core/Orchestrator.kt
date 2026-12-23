@@ -20,9 +20,11 @@ class AssistantOrchestrator(
     private var lastApp: String? = null
     private var lastNumber: String? = null
     private var lastPerson: String? = null
+    private var turnId = 0L
 
     fun handle(input: UserInput): AssistantTurn {
         session.on(SessionEvent.INPUT)
+        turnId++
         val n = LanguageNormalizer.normalize(input.text)
         val previous = waiting
         val proposed = pending
@@ -52,7 +54,11 @@ class AssistantOrchestrator(
             fill(previous, n.text, n.original)?.let { return finish(it, input) }
         }
         intent = followUp(intent, n.text)
-        return finish(intent, input)
+        val turn = finish(intent, input)
+        val weak = intent.intent in setOf(
+            IntentType.UNKNOWN, IntentType.SMALL_TALK, IntentType.GREETING, IntentType.ADVICE,
+        ) || (intent.intent == IntentType.UNSUPPORTED && intent.slots["what"] == "explain")
+        return turn.copy(needsModel = weak)
     }
 
     /** "adi open chey", "same person ki call chey". */
@@ -68,6 +74,14 @@ class AssistantOrchestrator(
             IntentType.OPEN_APP -> listOf("app")
             IntentType.CALL -> listOf("number")
             IntentType.MESSAGE -> listOf("number", "body")
+            IntentType.NAVIGATE -> {
+                // "search ki po" means the app we were just in.
+                if (s["app"] == null) {
+                    lastApp?.lowercase()?.takeIf { Destinations.byApp[it]?.contains(s["destination"]) == true }
+                        ?.let { s["app"] = it }
+                }
+                listOf("app")
+            }
             else -> return intent
         }
         return intent.copy(slots = s, missingFields = required.filterNot(s::containsKey))
@@ -100,13 +114,19 @@ class AssistantOrchestrator(
         return intent.copy(slots = intent.slots + (field to value), missingFields = intent.missingFields - field)
     }
 
-    private fun finish(intent: IntentResult, input: UserInput): AssistantTurn {
+    private fun finish(intent: IntentResult, input: UserInput): AssistantTurn =
+        answer(intent, input).copy(
+            private = intent.intent in privateIntents || router.phoneNumber(input.text) != null,
+        )
+
+    private fun answer(intent: IntentResult, input: UserInput): AssistantTurn {
         intent.slots["person"]?.let {
             if (it != lastPerson) lastNumber = null
             lastPerson = it
         }
         intent.slots["number"]?.let { lastNumber = it }
         intent.slots["app"]?.let { lastApp = it }
+        if (intent.intent == IntentType.CHAT) lastApp = "whatsapp"
 
         if (intent.requiresClarification) {
             waiting = intent
@@ -141,10 +161,7 @@ class AssistantOrchestrator(
             else -> {
                 val proposal = planner.plan(intent, status())
                 when {
-                    proposal != null -> {
-                        pending = proposal
-                        confirmFirst(proposal, Line("${proposal.summary}\nConfirm chey.", "కన్ఫర్మ్ చెయ్యి."))
-                    }
+                    proposal != null -> offer(proposal)
                     intent.intent == IntentType.DRAFT_REPLY ->
                         say(Line("Nee status Free lo undi. Mundu \"busy ga unna\" laga cheppu.", "ముందు నీ స్టేటస్ చెప్పు."))
                     else -> say(responses.chat(intent, now[Calendar.HOUR_OF_DAY], now[Calendar.MINUTE]))
@@ -153,11 +170,35 @@ class AssistantOrchestrator(
         }
     }
 
-    private fun say(line: Line) = AssistantTurn(line.text, line.speech, session.state)
+    private val privateIntents =
+        setOf(IntentType.SAVE_MEMORY, IntentType.SHOW_MEMORY, IntentType.CALL, IntentType.MESSAGE, IntentType.CHAT)
+
+    private fun offer(p: ActionProposal): AssistantTurn {
+        pending = p
+        return confirmFirst(
+            p,
+            if (p.requiresConfirmation) {
+                Line("${p.summary}\nConfirm chey.", "కన్ఫర్మ్ చెయ్యి.")
+            } else {
+                Line("Sare: ${p.summary}", "సరే.")
+            },
+        )
+    }
+
+    private fun say(line: Line) = AssistantTurn(line.text, line.speech, session.state, turnId = turnId)
+
+    /** Applies a model's answer to turn [forTurn]. Returns null when the user has moved on. */
+    fun acceptModel(forTurn: Long, line: Line, command: ModelCommand?): AssistantTurn? {
+        if (forTurn != turnId) return null
+        val action = command?.toAction() ?: return say(line)
+        val proposal = planner.propose(action, confirm = true)
+        pending = proposal
+        return confirmFirst(proposal, Line("${line.text}\n${proposal.summary}\nConfirm chey.", line.speech))
+    }
 
     private fun confirmFirst(p: ActionProposal, line: Line): AssistantTurn {
         session.on(SessionEvent.NEEDS_CONFIRMATION)
-        return AssistantTurn(line.text, line.speech, session.state, p)
+        return AssistantTurn(line.text, line.speech, session.state, p, turnId)
     }
 
     /** The only way to obtain an action for execution. A stale or repeated id returns null. */

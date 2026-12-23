@@ -17,7 +17,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Message(val fromUser: Boolean, val text: String)
+/** [private] messages are never sent to the AI model. */
+data class Message(val fromUser: Boolean, val text: String, val private: Boolean = false)
 
 data class Settings(
     val speakReplies: Boolean = true,
@@ -26,7 +27,14 @@ data class Settings(
     val voice: String = "",
     val rate: Float = 1f,
     val pitch: Float = 1f,
-)
+    val aiEnabled: Boolean = false,
+    val apiKey: String = "",
+    val model: String = DEFAULT_MODEL,
+) {
+    companion object {
+        const val DEFAULT_MODEL = "gemini-3.8-flash"
+    }
+}
 
 data class Data(
     val messages: List<Message> = emptyList(),
@@ -35,8 +43,9 @@ data class Data(
     val status: Status = Status.FREE,
     val settings: Settings = Settings(),
 ) {
-    fun toJson(): JSONObject = JSONObject()
-        .put("messages", JSONArray(messages.map { JSONObject().put("u", it.fromUser).put("t", it.text) }))
+    /** The API key is left out of exports. */
+    fun toJson(includeSecrets: Boolean = true): JSONObject = JSONObject()
+        .put("messages", JSONArray(messages.map { JSONObject().put("u", it.fromUser).put("t", it.text).put("p", it.private) }))
         .put(
             "memories",
             JSONArray(
@@ -53,7 +62,9 @@ data class Data(
             "settings",
             JSONObject().put("speak", settings.speakReplies).put("continuous", settings.continuous)
                 .put("systemRecognizer", settings.systemRecognizer)
-                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble()),
+                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble())
+                .put("ai", settings.aiEnabled).put("model", settings.model)
+                .put("apiKey", if (includeSecrets) settings.apiKey else ""),
         )
 
     companion object {
@@ -62,7 +73,7 @@ data class Data(
             val f = o.getJSONArray("memories")
             val s = o.getJSONObject("settings")
             return Data(
-                List(m.length()) { m.getJSONObject(it).let { x -> Message(x.getBoolean("u"), x.getString("t")) } },
+                List(m.length()) { m.getJSONObject(it).let { x -> Message(x.getBoolean("u"), x.getString("t"), x.optBoolean("p")) } },
                 List(f.length()) {
                     val x = f.getJSONObject(it)
                     MemoryItem(
@@ -77,6 +88,7 @@ data class Data(
                     s.getBoolean("speak"), s.getBoolean("continuous"), s.getBoolean("systemRecognizer"),
                     s.getString("voice"),
                     s.getDouble("rate").toFloat(), s.getDouble("pitch").toFloat(),
+                    s.optBoolean("ai"), s.optString("apiKey"), s.optString("model", Settings.DEFAULT_MODEL),
                 ),
             )
         }

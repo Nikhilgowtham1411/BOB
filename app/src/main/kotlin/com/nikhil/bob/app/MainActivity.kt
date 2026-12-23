@@ -1,8 +1,10 @@
 package com.nikhil.bob.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings as SystemSettings
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -11,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -26,16 +27,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Status
 
 class MainActivity : ComponentActivity() {
-    private val vm: AssistantViewModel by viewModels()
+    private val vm by lazy { Brain.get(this) }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (intent.getBooleanExtra(ASK_MIC, false)) askMic.launch(Manifest.permission.RECORD_AUDIO)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -56,12 +60,16 @@ class MainActivity : ComponentActivity() {
     // The microphone is never used while the app is off screen.
     override fun onStop() {
         super.onStop()
-        vm.stop()
+        vm.stopListening()
+    }
+
+    companion object {
+        const val ASK_MIC = "ask_mic"
     }
 }
 
 @Composable
-private fun ChatScreen(vm: AssistantViewModel, openSettings: () -> Unit) {
+private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
     val context = LocalContext.current
     var input by rememberSaveable { mutableStateOf("") }
     var denied by remember { mutableStateOf(false) }
@@ -110,6 +118,7 @@ private fun ChatScreen(vm: AssistantViewModel, openSettings: () -> Unit) {
                 }
             }
         }
+        if (vm.thinking) Text("Alochisthunna...")
         vm.notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (denied) Text("Mic permission ledu. Type cheyyachu, leda phone settings lo allow chey.")
         vm.pending?.let { Confirm(it.summary, vm::confirm, vm::cancel) }
@@ -152,7 +161,7 @@ private fun Toggle(title: String, detail: String, value: Boolean, change: (Boole
 }
 
 @Composable
-private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
+private fun SettingsScreen(vm: Brain, back: () -> Unit) {
     val context = LocalContext.current
     val data = vm.data
     val s = data.settings
@@ -161,7 +170,7 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             exportNote = runCatching {
-                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(vm.data.toJson().toString(2).toByteArray()) }
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(vm.data.toJson(includeSecrets = false).toString(2).toByteArray()) }
                 "Export ayyindi."
             }.getOrDefault("Export fail ayyindi.")
         }
@@ -171,11 +180,39 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = back) { Text("← Back") }
         Text("Always available", style = MaterialTheme.typography.titleLarge)
-        Text("Other apps paina BOB floating shortcut enable cheyyadaniki Android Accessibility settings open chey.")
-        Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+        Text(
+            "Bubble, popup, inka Instagram/WhatsApp lopala navigate cheyyadaniki Accessibility permission kavali. " +
+                "Command ichinappudu matrame BOB screen chadivi nokkutundi. Send/call/pay ni eppudu nokkadu.",
+        )
+        Button(onClick = { context.startActivity(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
             Text("Enable BOB floating assistant")
         }
-        Text("Enable chesaka movable BOB bubble other apps paina kanipisthundi. Bubble tap chesthe assistant open avuthundi.")
+        Text(
+            if (BobOverlayService.instance != null) {
+                "Bubble ON."
+            } else {
+                "Bubble OFF. Android 13+ lo toggle grey ga unte: App info → ⋮ → Allow restricted settings."
+            },
+        )
+        HorizontalDivider()
+        Text("AI conversation (optional)", style = MaterialTheme.typography.titleLarge)
+        Toggle("Gemini AI vaadu", "Off unte BOB antha phone lone, fixed commands matrame.", s.aiEnabled) { v -> set { it.copy(aiEnabled = v) } }
+        if (s.aiEnabled) {
+            Text(
+                "Artham kaani messages, recent chat (memory, numbers, messages kakunda) Google ki velthayi. " +
+                    "Free key aithe Google aa data ni products improve cheyyadaniki vaadutundi, reviewers chadavachu. " +
+                    "Sensitive vishayalu cheppaku. Free key: aistudio.google.com → Get API key.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                s.apiKey, { v -> set { it.copy(apiKey = v.trim()) } }, Modifier.fillMaxWidth(),
+                label = { Text("Gemini API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            )
+            OutlinedTextField(
+                s.model, { v -> set { it.copy(model = v.trim()) } }, Modifier.fillMaxWidth(),
+                label = { Text("Model") }, singleLine = true,
+            )
+        }
         HorizontalDivider()
         Text("Voice", style = MaterialTheme.typography.titleLarge)
         Toggle("Replies matladali", "", s.speakReplies) { v -> set { it.copy(speakReplies = v) } }
@@ -203,7 +240,7 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
 
         HorizontalDivider()
         Text("Privacy", style = MaterialTheme.typography.titleLarge)
-        Text("BOB ki direct internet permission ledu. Voice recognition Android system speech provider dwara jarugutundi; provider settings batti audio network ki vellachu. Local app data encrypted ga untundi.")
+        Text("AI off unte BOB internet vaadadu. Voice recognition Android system speech provider dwara jarugutundi; provider settings batti audio network ki vellachu. Local app data encrypted ga untundi.")
         Toggle("Memory pause", "Kotha facts save cheyyadu.", data.memoryPaused) { v -> vm.update { it.copy(memoryPaused = v) } }
         Text("Gurthunnavi (${data.memories.size})")
         data.memories.forEach { item ->

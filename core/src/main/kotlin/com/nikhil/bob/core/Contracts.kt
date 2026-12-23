@@ -8,6 +8,7 @@ enum class IntentType {
     GREETING, SMALL_TALK, HELP, TIME,
     OPEN_APP, CALL, MESSAGE, TIMER, ALARM, DRAFT_REPLY,
     SET_STATUS, SAVE_MEMORY, SHOW_MEMORY, FORGET_MEMORY,
+    NAVIGATE, CHAT, BACK, SCROLL,
     CANCEL, ADVICE, UNSUPPORTED, UNKNOWN,
 }
 
@@ -35,6 +36,12 @@ sealed interface Action {
     data class Timer(val seconds: Int) : Action
     data class Alarm(val hour: Int, val minute: Int) : Action
     data class Share(val text: String) : Action
+    /** A named section inside an app, from [Destinations]. */
+    data class Navigate(val app: String, val destination: String) : Action
+    /** Opens a WhatsApp chat and optionally types a draft. It never sends. */
+    data class OpenChat(val chat: String, val message: String?) : Action
+    data object Back : Action
+    data class Scroll(val forward: Boolean) : Action
 }
 
 enum class RiskLevel { LOW, REVERSIBLE, EXTERNAL }
@@ -48,9 +55,9 @@ data class ActionProposal(
     val requiresConfirmation: Boolean,
 )
 
-enum class ActionStatus { HANDED_OFF, FAILED, DENIED }
+enum class ActionStatus { DONE, HANDED_OFF, FAILED, DENIED }
 
-/** HANDED_OFF means Android accepted the intent, not that the user finished the task there. */
+/** DONE means the result was checked on screen. HANDED_OFF means Android accepted the intent, not that the user finished the task there. */
 data class ActionResult(val status: ActionStatus, val summary: String, val errorCode: String? = null, val timestamp: Long = 0)
 
 enum class MemoryCategory { FACT, PREFERENCE }
@@ -71,4 +78,10 @@ data class AssistantTurn(
     val speechText: String,
     val state: SessionState,
     val proposal: ActionProposal? = null,
+    /** Identifies the user turn, so a late model answer can be dropped. */
+    val turnId: Long = 0,
+    /** The rules could only answer weakly; a model may do better. */
+    val needsModel: Boolean = false,
+    /** Holds memory, numbers or message text: never send it to a model. */
+    val private: Boolean = false,
 )

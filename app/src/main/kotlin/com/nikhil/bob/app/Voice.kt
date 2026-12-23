@@ -146,6 +146,12 @@ class Voice(
         }
     }
 
+    /** Ends microphone capture but lets a reply finish playing. */
+    fun stopListening() {
+        recognizer?.destroy()
+        recognizer = null
+    }
+
     /** Stops both speaking and listening. */
     fun stop() {
         utterance++

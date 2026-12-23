@@ -16,7 +16,7 @@ class RuleResponseEngine : ResponseEngine {
             else -> Line("Hi! Roju ela gadichindi?", "హాయ్! రోజు ఎలా గడిచింది?")
         }
         IntentType.HELP -> Line(
-            "Ivi try chey:\n• WhatsApp open chey\n• 5 minutes timer\n• 6:30 am alarm\n• call 9876543210\n• busy ga unna → reply draft\n• gurthu pettuko ... / em gurthundi",
+            "Ivi try chey:\n• Instagram open chey, tarvatha: reels ki po\n• WhatsApp lo personal notes open chesi hi cheppu\n• next reel / back po\n• WhatsApp open chey\n• 5 minutes timer\n• 6:30 am alarm\n• call 9876543210\n• busy ga unna → reply draft\n• gurthu pettuko ... / em gurthundi",
             "ఇవి ట్రై చెయ్యి.",
         )
         IntentType.TIME -> "%d:%02d".format(hour, minute).let { Line("Ippudu time $it.", "ఇప్పుడు టైమ్ $it.") }
@@ -54,7 +54,8 @@ class RuleResponseEngine : ResponseEngine {
             "body" -> Line("Message lo em rayali?", "మెసేజ్ లో ఏం రాయాలి?")
             "seconds" -> Line("Entha time? Example: 5 minutes.", "ఎంత టైమ్?")
             "time" -> Line("Enni gantalaki? Example: 6:30 am.", "ఎన్ని గంటలకి?")
-            "app" -> Line("Ye app open cheyyali?", "ఏ యాప్ ఓపెన్ చెయ్యాలి?")
+            "app" -> Line("Ye app lo? (Instagram, YouTube, WhatsApp...)", "ఏ యాప్ లో?")
+            "chat" -> Line("Ye chat open cheyyali?", "ఏ చాట్?")
             else -> Line("Em gurthu pettukovalo cheppu.", "ఏం గుర్తు పెట్టుకోవాలో చెప్పు.")
         }
     }

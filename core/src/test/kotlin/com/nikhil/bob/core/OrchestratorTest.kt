@@ -140,6 +140,56 @@ class OrchestratorTest {
         assertEquals(Status.FREE, status)
     }
 
+    @Test fun navigatesInsideAnApp() {
+        assertEquals(Action.OpenApp("instagram"), action("Instagram open chey"))
+        assertEquals(Action.Navigate("instagram", "reels"), action("Reels loki po"))
+        assertEquals(Action.Navigate("instagram", "search"), action("search ki po"))
+        assertEquals(Action.Navigate("instagram", "reels"), action("ఇన్స్టాగ్రామ్ లో రీల్స్ ఓపెన్ చెయ్యి"))
+        assertEquals(Action.Navigate("youtube", "shorts"), action("shorts chupinchu"))
+        assertEquals(Action.Scroll(true), action("next reel"))
+        assertEquals(Action.Back, action("back po"))
+        assertNull(say("reels ki vellaku").proposal)
+    }
+
+    @Test fun lowRiskRunsWithoutATapButDraftsDoNot() {
+        assertTrue(!say("reels ki po").proposal!!.requiresConfirmation)
+        assertTrue(!say("5 minutes timer").proposal!!.requiresConfirmation)
+        assertTrue(say("call 9876543210").proposal!!.requiresConfirmation)
+    }
+
+    @Test fun whatsAppChatWithDraft() {
+        val screenshot = "WhatsApp lo personal notes ani untadhi adhi open CHESI say hi"
+        val proposal = say(screenshot).proposal!!
+        assertEquals(Action.OpenChat("personal notes", "hi"), proposal.action)
+        assertTrue(proposal.requiresConfirmation)
+        assertEquals(Action.OpenChat("amma", null), action("whatsapp lo amma chat open chey"))
+        assertEquals(Action.OpenChat("ravi", "Vastunna"), action("WhatsApp lo ravi open chesi Vastunna ani cheppu"))
+    }
+
+    @Test fun busyWithAConditionIsAStatus() {
+        say("nenu busy ga unna important aithe message cheyamanu")
+        assertEquals(Status.BUSY, status)
+    }
+
+    @Test fun modelCommandsAreValidatedConfirmedAndDroppedWhenStale() {
+        val turn = say("naaku oka joke cheppu")
+        assertTrue(turn.needsModel)
+        val line = Line("ok", "ok")
+        val accepted = bot.acceptModel(turn.turnId, line, ModelCommand("open_app", mapOf("app" to "camera")))!!
+        assertTrue(accepted.proposal!!.requiresConfirmation)
+        assertNull(bot.acceptModel(turn.turnId, line, ModelCommand("delete_everything", emptyMap()))!!.proposal)
+        assertNull(ModelCommand("navigate", mapOf("app" to "instagram", "destination" to "pay")).toAction())
+        assertNull(ModelCommand("call", mapOf("number" to "amma")).toAction())
+        say("vere vishayam")
+        assertNull(bot.acceptModel(turn.turnId, line, null))
+    }
+
+    @Test fun privateTurnsAreMarked() {
+        assertTrue(say("remember that pin box lo undi").private)
+        assertTrue(say("call 9876543210").private)
+        assertTrue(!say("ela unnav").private)
+    }
+
     @Test fun resultsAreReportedTruthfully() {
         val id = say("camera open chey").proposal!!.id
         bot.confirm(id)

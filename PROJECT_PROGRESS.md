@@ -120,6 +120,36 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — Claude: working popup, in-app navigation, optional AI (`claude/assistant-v2`)
+
+**Trigger:** owner's device test showed the build behaved like a command bot ("WhatsApp lo personal notes ... open chesi say hi" and "unava" were not understood).
+
+**Reused, not rewritten:** PR #7 (voice via system recognizer, minSdk 23, `unava`) and PR #8 (accessibility bubble, acceptance doc) are cherry-picked with their authorship. Neither PR is merged.
+
+**Changes**
+| Area | Files | What / how |
+|---|---|---|
+| Commands | `core/.../IntentRouter`, `Contracts`, `ActionPlanner`, `Commands`, `Language`, `Orchestrator` | New actions Navigate, OpenChat, Back, Scroll. "reels loki po" uses the last app. Status phrases with "message cheyamanu" set status instead of asking for a number. |
+| Confirmation | `ActionPlanner` | Only actions that reach another person (call, SMS, share, chat draft) need a tap. Open, navigate, timer and alarm run at once. This changes the earlier confirm-everything rule. |
+| Popup | `app/.../BobOverlayService`, `Brain` | Bubble expands into chat, text, mic, confirm. `Brain` replaces `AssistantViewModel` so app and popup share one conversation. |
+| Navigation | `app/.../Navigator` | Accessibility clicks for Instagram/YouTube/WhatsApp tabs and a WhatsApp chat; verifies tab selection or chat title; types drafts, never presses send. |
+| AI | `app/.../Gemini`, `Commands.ModelCommand` | Off by default, owner's own key, only for turns the rules answer weakly. Model actions are validated and always confirmed. Private turns (memory, numbers, messages) are not sent. Key is excluded from export. |
+| Fixes | `Actions`, `Brain` | Dial/SMS/timer/alarm/share lacked `FLAG_ACTIVITY_NEW_TASK` when started from a non-activity context. State no longer stays "thinking" when speech is off. PR #8's settings button referenced the app's `Settings` class instead of `android.provider.Settings`. |
+| CI | workflow, `scripts/emulator-test.sh`, `androidTest/DeviceTest` | Emulator test (API 30, 34) drives bubble and popup; APK is published only if it passes. The no-INTERNET check is now an allowed-permission list. |
+
+**Privacy impact:** the app now declares INTERNET (used only by AI mode) and the accessibility service can read screen content. Both are disclosed in Settings. Owner should confirm he accepts this.
+
+**Why rules plus model:** offline commands stay deterministic; free conversation is not achievable with keywords. An on-device LLM was not chosen: size, RAM and Telugu quality are unevaluated.
+
+**Verification:** core `passed=31 failed=0` locally (compiler bundled with Gradle, `kotlin.test` stand-in). Android build, lint and emulator results come from CI and are recorded in a later entry.
+
+**Incomplete**
+- Instagram, YouTube and WhatsApp navigation is untested: those apps are not on the CI emulator. Ids/labels may need tuning on the real phone.
+- Gemini path is untested: no key in CI. Model name is editable in Settings.
+- Notification reading and reply is not started.
+- Popup mic from the service is untested on a device.
+- Keystore signing is a cached debug key; if the cache is lost, uninstall before updating.
+
 ### 2026-12-23 — ChatGPT: voice compatibility and conversational fallback repair
 - Branch: `chatgpt/voice-and-conversation-fix`, rebased logically on latest Claude app branch head `d8a1f8f59bf32d2adf22575c375497a774a69be3`.
 - Files changed: `app/src/main/kotlin/com/nikhil/bob/app/Voice.kt`, `core/src/main/kotlin/com/nikhil/bob/core/IntentRouter.kt`, `core/src/main/kotlin/com/nikhil/bob/core/ResponseEngine.kt`, `core/src/test/kotlin/com/nikhil/bob/core/OrchestratorTest.kt`, `app/build.gradle.kts`, `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`, and this log.

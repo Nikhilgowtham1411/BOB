@@ -16,6 +16,10 @@ object LanguageNormalizer {
         "bijee|bizee" to "busy",
         "vadhu|vaddhu|oddu|oddhu" to "vaddu",
         "mesej|mesaj|msg" to "message",
+        "vaatsaap|vaatsap|vatsap|watsapp|whats app" to "whatsapp",
+        "instaagraam|insta" to "instagram",
+        "yootyoob|yootyub|youtub" to "youtube",
+        "adhi|daanni|dhaanni|daanini" to "adi",
     ).map { (from, to) -> Regex("(?<![\\p{L}\\p{N}])(?:$from)(?![\\p{L}\\p{N}])") to to }
 
     // Explicit verb stems: a bare "-aku" suffix would also match "naaku".
