@@ -120,6 +120,11 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### Follow-up privacy clarification
+- Updated the notification-listener permission description to explicitly disclose that sender and preview text are read locally and shown in the popup; no notification text is sent to AI services. The user can revoke access in Android notification-listener settings.
+- No build/device verification performed.
+
+
 ### 2026-12-23 — ChatGPT: notification listener + local inbox foundation (incomplete)
 - Branch: `chatgpt/notifications-local`, based on Claude's `claude/assistant-v2` (PR #9). Existing #7/#8/#9 work was reused; no second core was created.
 - Added `app/src/main/kotlin/com/nikhil/bob/app/BobNotificationListener.kt`: opt-in Android NotificationListenerService reads only notification title, visible preview text and exposed RemoteInput metadata. It indexes notifications in process memory; it does not write preview bodies into BOB's encrypted chat/memory store and does not send them to Gemini.
