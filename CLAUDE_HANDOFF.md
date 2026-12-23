@@ -4,19 +4,23 @@ You are collaborating with the repository owner and another AI coding assistant 
 
 ## First actions
 1. Read PROJECT_BRIEF.md fully.
-2. Inspect the repository tree, git history, Gradle setup, Android manifest, app modules, tests, and CI. Do not assume a specific stack or baseline.
+2. Read PROJECT_PROGRESS.md and inspect the latest repository tree, git history, Gradle setup, Android manifest, app modules, tests, and CI.
 3. Check the current branch, git status, and latest commits before editing.
-4. Do not delete/replace files without explicit owner approval.
-5. Create/update docs/IMPLEMENTATION_STATUS.md with repository baseline, build status (exact command and observed result), architecture, completed/in-progress/blocked work, and next tasks.
+4. Do not delete/replace files without inspecting their role and the latest changes.
+5. Keep docs/IMPLEMENTATION_STATUS.md accurate for implementation status, build results, architecture, completed/in-progress/blocked work, and next tasks.
 6. Propose module architecture, permission matrix, threat model, milestones, and Android platform constraints.
-7. Start with the smallest useful, buildable foundation task after inspection. Keep app name and mascot decisions open.
+7. Start with the smallest useful, buildable foundation task. Keep app name and mascot decisions open.
 
 ## Collaboration protocol
 - PROJECT_BRIEF.md is the canonical product requirements document.
-- Another AI may also update this repo. Re-inspect recent commits before editing; do not conflict with work already committed.
-- Use focused feature branches and commits/PRs where practical.
-- Keep docs/IMPLEMENTATION_STATUS.md current so another agent can continue.
-- Do not assume you can directly message the other AI. Coordinate through repository files, commits, issues, and PR comments.
+- PROJECT_PROGRESS.md is the **single shared change log and handoff source of truth** for Claude, ChatGPT and other contributors.
+- Claude and ChatGPT may both modify any project area, including app/, core/, tests, docs and shared Gradle/build files. There are no exclusive code ownership boundaries.
+- Before editing, inspect PROJECT_PROGRESS.md and the latest commits/branch state. Coordinate overlapping or high-impact changes, especially shared build files and public core APIs.
+- After every meaningful change, update PROJECT_PROGRESS.md in the same commit. Record files, what changed, why, how it works, design reasoning/trade-offs, dependencies, exact verification results, blockers and next steps.
+- Never overwrite another contributor's work without first inspecting it and documenting the reason for the change.
+- Nikhil is product owner and approves product decisions and merges. Do not merge without his approval.
+- docs/IMPLEMENTATION_STATUS.md may remain as a technical implementation-status document, but it is not a second agent change log. Keep it consistent with PROJECT_PROGRESS.md.
+- Do not assume you can directly message the other AI. Coordinate through repository files, commits, issues and PR comments.
 - Do not invent unresolved product decisions; document questions for the owner.
 
 ## Non-negotiable requirements
@@ -41,12 +45,12 @@ You are collaborating with the repository owner and another AI coding assistant 
 - Add tests for privacy-sensitive and action-triggering logic.
 - Never claim a build/test passed unless it actually ran and passed.
 
-## Expected initial report
+## Expected implementation report
 After inspection, report:
-1. Current repository contents and history.
+1. Current repository contents and relevant history.
 2. Build status and exact command used.
 3. Proposed architecture.
 4. Initial milestone and files to change.
 5. Risks and owner decisions still open.
 
-Then implement a small, working, testable first milestone and report exact verification results.
+Then implement a small, working, testable milestone and record exact verification results in PROJECT_PROGRESS.md.
