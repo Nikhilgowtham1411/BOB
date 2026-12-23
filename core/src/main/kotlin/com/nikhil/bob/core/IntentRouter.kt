@@ -103,6 +103,8 @@ class IntentRouter {
         val verb = "(?:open|teruvu)(?: chey)?"
         val app = (Regex("^$verb (.+)$").find(t) ?: Regex("^(.+?) $verb$").find(t))?.groupValues?.get(1)
             ?.removePrefix("the ")
+        // Two "open"s means two steps, not one long app name.
+        if (app != null && "open" in app.split(' ')) return null
         if (app != null || t == "open chey" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
         return null
     }
@@ -121,10 +123,39 @@ class IntentRouter {
         Regex("^(?:open )?(?:($apps) (?:lo |open chesi )?)?(?:the )?($places)(?: (?:tab|section|page))?(?: (?:loki|ki|lo))?(?: (?:po|vellu|vellandi|open chey|chupinchu|pettu))?$")
             .find(t)?.let { m ->
                 val place = Destinations.words.getValue(m.groupValues[2])
-                val app = m.groupValues[1].ifEmpty { Destinations.defaultApp[place] }
+                val app = m.groupValues[1].ifEmpty {
+                    if (m.groupValues[2] in directWords) "instagram" else Destinations.defaultApp[place]
+                }
                 return result(IntentType.NAVIGATE, mapOf("app" to app, "destination" to place), "app")
             }
-        return chat(n)
+        return compoundNavigate(t) ?: chat(n)
+    }
+
+    private val directWords = setOf("dm", "dms")
+    private val goWords = setOf("open", "po", "vellu", "vellandi", "go", "check", "chupinchu", "chudu", "chudali")
+    private val fillerWords = setOf(
+        "chey", "lo", "loki", "ki", "the", "my", "na", "naa", "and", "then", "taruvata", "tarvatha", "tarvata",
+        "ani", "adi", "to", "in", "on", "please", "pls", "now", "tab", "section", "page", "pettu", "chesi",
+    )
+    // Why the user wants to go there; it does not change where to go.
+    private val reason = Regex(" (?:i (?:want|need) to (?:check|see|read)|i wanna (?:check|see|read)|to (?:check|see) who|who (?:texts|texted|messaged))\\b.*$")
+
+    /**
+     * "instagram open chey dms open chey": several steps that lead to one place. Every word must be
+     * understood, so a sentence that also asks to send or write something is not treated as navigation.
+     */
+    private fun compoundNavigate(t: String): IntentResult? {
+        val words = reason.replace(t, "").split(' ')
+        val apps = words.filter { it in Destinations.byApp }.toSet()
+        val places = words.mapNotNull { Destinations.words[it] }.toSet()
+        if (apps.size > 1 || places.size != 1 || words.none { it in goWords }) return null
+        val known = goWords + fillerWords + apps + Destinations.words.keys
+        if (words.any { it !in known }) return null
+        val place = places.single()
+        val app = apps.singleOrNull()
+            ?: if (words.any { it in directWords }) "instagram" else Destinations.defaultApp[place]
+        if (app != null && place !in Destinations.byApp.getValue(app)) return null
+        return result(IntentType.NAVIGATE, mapOf("app" to app, "destination" to place), "app")
     }
 
     /** "WhatsApp lo personal notes ani untadi, adi open chesi hi cheppu". */

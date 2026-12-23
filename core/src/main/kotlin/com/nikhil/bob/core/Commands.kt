@@ -10,7 +10,7 @@ object Destinations {
 
     internal val words = mapOf(
         "reels" to "reels", "reel" to "reels", "shorts" to "shorts", "subscriptions" to "subscriptions",
-        "home" to "home", "search" to "search", "profile" to "profile", "messages" to "messages", "dm" to "messages",
+        "home" to "home", "search" to "search", "profile" to "profile", "messages" to "messages", "dm" to "messages", "dms" to "messages",
         "inbox" to "messages", "chats" to "chats", "status" to "updates", "updates" to "updates", "calls" to "calls",
     )
 

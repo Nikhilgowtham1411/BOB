@@ -120,6 +120,21 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-23 — Claude — compound navigation commands, Instagram DM button
+
+**Why:** on Nikhil's phone, "insta open chedy dms open chey I want to check who texts" got the generic not-understood reply.
+
+**Files and changes**
+- `core/.../Language.kt`: `chedy`, `chesy`, `chye`, `cheyy` fold to `chey`.
+- `core/.../Commands.kt`: `dms` is a destination word (messages).
+- `core/.../IntentRouter.kt`: `dm`/`dms` without an app means Instagram. New `compoundNavigate`: several steps leading to one place, with an optional "I want to check..." reason. Every word must be on a known list, so sentences that also send, type or delete are not treated as navigation (alternative rejected: keyword spotting). The open-app rule no longer accepts an app name containing "open".
+- `app/.../Navigator.kt`: for Instagram DMs also look at the top of the screen, extra labels and `action_bar_inbox_button`; if not found, go to Home once and retry.
+- `core/.../CompoundNavigationTest.kt`: new.
+
+**Checks:** local Kotlin compile and test run of `core` (kotlin.test shim): 33 passed, 0 failed. CI result: see Actions for this commit.
+
+**Known issues / impact:** Instagram labels and view ids are not verified against the real app. PR #10 (notifications) does not touch these sources but also edits this file, so merging it needs both entries kept.
+
 ### 2026-12-23 — Claude: CI result for `claude/assistant-v2`
 - Run 51313888423 (c114310) **failed to compile**: PR #8 had imported `android.provider.Settings` and `Intent` in `MainActivity.kt`, clashing with Claude's imports and the app's `Settings` class. Fixed in a8559f3 by removing the unaliased and duplicate imports. That commit lacked this log entry, which is recorded here.
 - Run 51315240297 (a8559f3) **succeeded**: core 31 passed, 0 failed; lint and debug build; permission check; `DeviceTest` `OK (1 test)` on API 30 and API 34 emulators (bubble, popup, `unava` reply, timer opens clock, open Settings, `back po`). APK published as `test-build`.

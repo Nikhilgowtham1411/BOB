@@ -22,7 +22,7 @@ private typealias Node = AccessibilityNodeInfo
 class Navigator(private val service: AccessibilityService) {
     private val main = Handler(Looper.getMainLooper())
 
-    private class Tab(val labels: List<String>, val ids: List<String> = emptyList())
+    private class Tab(val labels: List<String>, val ids: List<String> = emptyList(), val atTop: Boolean = false)
 
     private val packages = mapOf(
         "instagram" to "com.instagram.android",
@@ -36,7 +36,12 @@ class Navigator(private val service: AccessibilityService) {
             "search" to Tab(listOf("Search and explore", "Search"), listOf("search_tab")),
             "reels" to Tab(listOf("Reels"), listOf("clips_tab")),
             "profile" to Tab(listOf("Profile"), listOf("profile_tab")),
-            "messages" to Tab(listOf("Message", "Messages", "Direct"), listOf("direct_tab")),
+            // Depending on the version this is a bottom tab or the icon at the top right of Home.
+            "messages" to Tab(
+                listOf("Message", "Messages", "Direct", "Direct messages", "Messenger"),
+                listOf("direct_tab", "action_bar_inbox_button"),
+                atTop = true,
+            ),
         ),
         "youtube" to mapOf(
             "home" to Tab(listOf("Home")),
@@ -125,8 +130,9 @@ class Navigator(private val service: AccessibilityService) {
         val pkg = packages[action.app] ?: return done(fail("${action.app} lopala inka support ledu."))
         val tab = tabs[action.app]?.get(action.destination) ?: return done(fail("${action.destination} inka support ledu."))
         val name = "${action.app} ${action.destination}"
-        inside(action.app, { findTab(it, pkg, tab) }, { done(fail("$name button kanapadaledu. App install/update check chey.")) }) { node ->
-            if (!click(node)) return@inside done(fail("$name nokkalekapoya."))
+        val missing = { done(fail("$name button kanapadaledu. App install/update check chey.")) }
+        val press = press@{ node: Node ->
+            if (!click(node)) return@press done(fail("$name nokkalekapoya."))
             later(900) {
                 val selected = root(pkg)?.let { findTab(it, pkg, tab) }?.let(::isSelected) == true
                 done(
@@ -137,17 +143,28 @@ class Navigator(private val service: AccessibilityService) {
                     },
                 )
             }
+            Unit
         }
+        inside(action.app, { findTab(it, pkg, tab) }, {
+            // The Instagram inbox icon may exist only on Home, so go there once and look again.
+            val home = if (action.app == "instagram" && action.destination == "messages") tabs[action.app]?.get("home") else null
+            val homeButton = home?.let { h -> root(pkg)?.let { findTab(it, pkg, h) } }
+            if (homeButton != null && click(homeButton)) {
+                poll(8, { root(pkg)?.let { findTab(it, pkg, tab) } }, missing, press)
+            } else {
+                missing()
+            }
+        }, press)
     }
 
-    /** Navigation bars sit at the bottom; limiting to it avoids matching ordinary content. */
+    /** Navigation bars sit at the edges; limiting to them avoids matching ordinary content. */
     private fun findTab(root: Node, pkg: String, tab: Tab): Node? {
         for (id in tab.ids) root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").firstOrNull { it.isVisibleToUser }?.let { return it }
         val limit = service.resources.displayMetrics.heightPixels * 0.8f
         val top = service.resources.displayMetrics.heightPixels * 0.2f
         return all(root).firstOrNull { node ->
             val bounds = Rect().also(node::getBoundsInScreen)
-            node.isVisibleToUser && (bounds.top > limit || (pkg == "com.whatsapp" && bounds.bottom < top)) &&
+            node.isVisibleToUser && (bounds.top > limit || ((tab.atTop || pkg == "com.whatsapp") && bounds.bottom < top)) &&
                 tab.labels.any { label -> says(node, label) }
         }
     }
