@@ -150,7 +150,6 @@ class BobOverlayService : AccessibilityService() {
         render?.invoke()
     }
 
-    private fun confirmNotificationReply(key: String) {
         val item = NotificationInboxRepository.get(this).find(key) ?: return
         val capability = item.actions.firstOrNull { it.freeForm && it.remoteInputKeys.isNotEmpty() } ?: return
         val draft = brain.pendingNotificationReply ?: return
