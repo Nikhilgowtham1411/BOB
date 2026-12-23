@@ -3,6 +3,8 @@ package com.nikhil.bob.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -168,6 +170,13 @@ private fun SettingsScreen(vm: AssistantViewModel, back: () -> Unit) {
 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = back) { Text("← Back") }
+        Text("Always available", style = MaterialTheme.typography.titleLarge)
+        Text("Other apps paina BOB floating shortcut enable cheyyadaniki Android Accessibility settings open chey.")
+        Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+            Text("Enable BOB floating assistant")
+        }
+        Text("Enable chesaka movable BOB bubble other apps paina kanipisthundi. Bubble tap chesthe assistant open avuthundi.")
+        HorizontalDivider()
         Text("Voice", style = MaterialTheme.typography.titleLarge)
         Toggle("Replies matladali", "", s.speakReplies) { v -> set { it.copy(speakReplies = v) } }
         Toggle("Continuous session", "Reply tarvatha malli vintundi. Stop tho aapu.", s.continuous) { v -> set { it.copy(continuous = v) } }
