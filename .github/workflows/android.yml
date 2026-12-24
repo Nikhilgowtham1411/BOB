@@ -18,8 +18,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Keeps the debug signature stable between runs so updates install over the old app.
       - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
+        with: { path: ~/bob-debug.keystore, key: bob-signing-v2 }
+      - name: Create the signing key once
+        run: |
+          test -f ~/bob-debug.keystore || keytool -genkeypair -keystore ~/bob-debug.keystore -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=BOB Debug"
       - run: ./gradlew :core:test :app:lintDebug :app:assembleDebug --stacktrace
+        env:
+          BOB_KEYSTORE: /home/runner/bob-debug.keystore
+          # The phone build carries only the phone's native libraries.
+          BOB_ABI: arm64-v8a
+      - name: Show the signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256
       - name: Verify the APK asks only for the expected permissions
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nikhil.bob.BuildConfig
 import com.nikhil.bob.core.Channel
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Status
@@ -187,9 +188,9 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
             Orb(vm.state)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("BOB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("BOB ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    status(vm.state), style = MaterialTheme.typography.labelMedium,
+                    if (vm.thinking) "AI alochisthundi..." else status(vm.state), style = MaterialTheme.typography.labelMedium,
                     color = if (vm.state == SessionState.ERROR) Danger else Cyan,
                 )
             }
@@ -203,6 +204,9 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
         if (messages.isEmpty()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Cheppu. Em cheyyali?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (!vm.modelReady) {
+                    Chip("AI brain inka ledu. Add cheyyadaniki nokku", selected = true) { openSettings() }
+                }
                 Text("Tap chesi try chey:", color = Dim)
                 // Every example runs a real, harmless command.
                 listOf("torch on", "5 minutes timer", "open downloads", "youtube open chey", "help").forEach { example ->
@@ -307,6 +311,30 @@ private fun Toggle(title: String, detail: String, value: Boolean, change: (Boole
     }
 }
 
+private const val MODEL_PAGE = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main"
+
+@Composable
+private fun ModelSection(vm: Brain) {
+    val context = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importModel) }
+    Section("AI brain (phone lone)") {
+        Text(if (vm.modelReady) "Model ready. Free ga matladochu." else "Model ledu: fixed commands matrame artham avuthayi.")
+        if (!vm.modelReady) {
+            Text(
+                "1. Model page open chey\n2. gemma-4-E2B-it.litertlm (2.6 GB) download chey\n3. Ikkadiki vachi file select chey\n" +
+                    "Phone lo 6 GB khali undali (copy ayyaka download file delete cheyochu).",
+                style = MaterialTheme.typography.bodySmall, color = Dim,
+            )
+            OutlinedButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MODEL_PAGE))) }
+            }) { Text("1. Model page open (browser)") }
+        }
+        Button(onClick = { pick.launch(arrayOf("*/*")) }) { Text(if (vm.modelReady) "Model marchu" else "Model file select chey") }
+        vm.modelNote?.let { Text(it, color = Cyan) }
+        if (vm.modelReady) TextButton(onClick = vm::deleteModel) { Text("Model delete") }
+    }
+}
+
 @Composable
 private fun SettingsScreen(vm: Brain, back: () -> Unit) {
     val context = LocalContext.current
@@ -326,6 +354,7 @@ private fun SettingsScreen(vm: Brain, back: () -> Unit) {
 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = back) { Text("← Back") }
+        ModelSection(vm)
         Section("Messages") {
             Text("App peru cheppakapothe deni nunchi pampali?")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

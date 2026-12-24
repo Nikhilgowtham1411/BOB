@@ -119,6 +119,19 @@ For every meaningful change, add a newest-first dated entry containing:
 - Known issues, follow-up tasks and any coordination needed.
 
 ## Change log
+### 2026-12-24 — Claude — on-device model, stable signing, visible version
+
+**Why:** the owner saw no real improvement. His screenshot shows the latest UI installed, and two typed commands failing: "Opn Instagram and go to dms" and "Instagram open CHESI" (both fixed here, with other common typos of open/Instagram/WhatsApp/YouTube). Separately, found that the workflow cached `~/.android/debug.keystore`, which did not exist on the runner, so no cache was ever saved and every APK had a new signature. A new APK could not install over the old one.
+
+**Changes**
+- Workflow: own keystore at `~/bob-debug.keystore`, cached; certificate printed in the log; phone APK built for arm64 only. The old app must be uninstalled once. The cache can be evicted after a week unused; a repository secret would be the permanent fix (a key committed to this public repo was rejected: anyone could sign a replacement APK).
+- `app/LocalModel.kt`: LiteRT-LM 0.16.1, CPU, model imported through the file picker (no network). Kotlin 2.2.21, minSdk 24.
+- `core`: `ModelText`, `acceptCommand`: the model may only word a command; the rules resolve contacts and run it. Calls and messages worded by the model need a tap (a model can get them wrong).
+- UI and popup show the version; settings section for the model.
+
+**Checks:** local `core` tests; CI for this commit.
+**Not verified:** model inference has not been run anywhere; speed, memory use and reply quality on the phone are unknown.
+
 ### 2026-12-24 — Claude — direct messaging, contacts, calls, phone actions, UI (code in 3cf3007)
 
 This entry was meant to be in 3cf3007 itself; an editing error left it out, so it follows in its own commit.

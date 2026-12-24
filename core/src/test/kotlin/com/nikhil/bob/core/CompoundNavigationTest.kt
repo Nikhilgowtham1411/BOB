@@ -19,6 +19,12 @@ class CompoundNavigationTest {
         assertEquals(Action.Navigate("youtube", "shorts"), action("youtube open chesi shorts chupinchu please"))
     }
 
+    @Test fun sentencesFromThePhoneWithTypos() {
+        assertEquals(Action.Navigate("instagram", "messages"), action("Opn Instagram and go to dms"))
+        assertEquals(Action.OpenApp("instagram"), action("Instagram open CHESI"))
+        assertEquals(Action.OpenApp("instagram"), action("instgram opn chey"))
+    }
+
     @Test fun otherRequestsInTheSameSentenceAreNotNavigation() {
         assertNull(action("insta dm open chey priya ki hi pampu"))
         assertNull(action("insta open chey dms delete chey"))

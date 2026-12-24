@@ -105,12 +105,12 @@ class IntentRouter {
             val person = if (number == null) Commanding.callee(t) else null
             return result(IntentType.CALL, mapOf("to" to (number ?: person)), "to")
         }
-        val verb = "(?:open|teruvu)(?: chey)?"
+        val verb = "(?:open|teruvu)(?: chey| chesi)?"
         val app = (Regex("^$verb (.+)$").find(t) ?: Regex("^(.+?) $verb$").find(t))?.groupValues?.get(1)
             ?.removePrefix("the ")
         // Two "open"s means two steps, not one long app name.
         if (app != null && "open" in app.split(' ')) return null
-        if (app != null || t == "open chey" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
+        if (app != null || t == "open chey" || t == "open chesi" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
         return null
     }
 

@@ -26,8 +26,10 @@ class AssistantOrchestrator(
     private var lastBody: String? = null
     private var choosing: Pair<IntentResult, List<Contact>>? = null
     private var turnId = 0L
+    private var fromModel = false
 
-    fun handle(input: UserInput): AssistantTurn {
+    /** [suggested] marks a command worded by the model: calls and messages from it wait for a tap. */
+    fun handle(input: UserInput, suggested: Boolean = false): AssistantTurn {
         session.on(SessionEvent.INPUT)
         turnId++
         val n = LanguageNormalizer.normalize(input.text)
@@ -38,6 +40,8 @@ class AssistantOrchestrator(
         waiting = null
         val options = choosing
         choosing = null
+        // Answers to a question about a model's command stay suggestions.
+        fromModel = suggested || (fromModel && (previous != null || options != null))
         if (options != null) {
             pick(input.text, options.second)?.let { return finish(chosen(options.first, it), input) }
         }
@@ -269,7 +273,15 @@ class AssistantOrchestrator(
         return offer(proposal)
     }
 
-    private fun offer(p: ActionProposal): AssistantTurn {
+    /** Runs the model's wording of what the owner meant for turn [forTurn]. Null means it was not usable. */
+    fun acceptCommand(forTurn: Long, command: String): AssistantTurn? {
+        if (forTurn != turnId) return null
+        val turn = handle(UserInput(command), suggested = true)
+        return turn.takeUnless { it.needsModel }
+    }
+
+    private fun offer(proposal: ActionProposal): AssistantTurn {
+        val p = if (fromModel && proposal.riskLevel == RiskLevel.EXTERNAL) proposal.copy(requiresConfirmation = true) else proposal
         pending = p
         when (val a = p.action) {
             is Action.Send -> {

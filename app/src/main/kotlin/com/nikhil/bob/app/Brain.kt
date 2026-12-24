@@ -3,6 +3,7 @@ package com.nikhil.bob.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -16,11 +17,13 @@ import com.nikhil.bob.core.ActionStatus
 import com.nikhil.bob.core.AssistantOrchestrator
 import com.nikhil.bob.core.AssistantTurn
 import com.nikhil.bob.core.InMemoryRepository
+import com.nikhil.bob.core.Line
 import com.nikhil.bob.core.MemoryRepository
 import com.nikhil.bob.core.SessionEvent
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Source
 import com.nikhil.bob.core.UserInput
+import kotlin.concurrent.thread
 
 /**
  * The single assistant shared by the app screen and the floating bubble, so both show one conversation.
@@ -99,6 +102,85 @@ class Brain private constructor(private val context: Context) {
         onSpoken = { event(SessionEvent.SPEECH_DONE); afterReply() },
     )
 
+    private val model = LocalModel(context)
+    var modelReady by mutableStateOf(model.installed)
+        private set
+    var modelNote by mutableStateOf<String?>(null)
+        private set
+    var thinking by mutableStateOf(false)
+        private set
+
+    fun importModel(uri: Uri) {
+        modelNote = "Model copy avuthundi..."
+        thread {
+            var shown = 0L
+            val result = runCatching {
+                model.import(uri) { bytes ->
+                    if (bytes - shown > 100_000_000) {
+                        shown = bytes
+                        main.post { modelNote = "Model copy: ${bytes / 1_000_000} MB" }
+                    }
+                }
+            }
+            main.post {
+                modelReady = model.installed
+                modelNote = result.exceptionOrNull()?.let { "Model add avvaledu: ${it.message}" } ?: "Model ready."
+                changed()
+            }
+        }
+    }
+
+    fun deleteModel() {
+        thread {
+            model.delete()
+            main.post {
+                modelReady = false
+                modelNote = null
+            }
+        }
+    }
+
+    /** The rules could not understand this turn, so the model reads it. Its commands go through the same rules. */
+    private fun askModel(input: String, turn: AssistantTurn) {
+        val history = data.messages.dropLast(1)
+        val facts = if (data.memoryPaused) emptyList() else data.memories.map { it.value }
+        thinking = true
+        state = turn.state
+        changed()
+        thread {
+            val result = runCatching { model.answer(input, facts, history) }
+            main.post {
+                thinking = false
+                val answer = result.getOrNull()
+                val command = answer?.command
+                val next = when {
+                    command != null -> assistant.acceptCommand(turn.turnId, command)
+                    answer != null && answer.reply.isNotBlank() -> assistant.acceptModel(turn.turnId, Line(answer.reply, answer.reply), null)
+                    else -> null
+                }
+                // acceptCommand moves to a new turn; a newer owner message must still win.
+                if (next == null && turn.turnId != latest) return@post changed()
+                result.exceptionOrNull()?.let { notice = "Model run avvaledu: ${it.message?.take(120)}" }
+                val shown = next ?: turn
+                choices = shown.choices
+                deliver(shown)
+                if (shown.permission == "contacts") {
+                    need(Manifest.permission.READ_CONTACTS) { ok -> if (ok && command != null) rerun(command) }
+                }
+            }
+        }
+    }
+
+    /** The newest turn the owner started. */
+    private var latest = 0L
+
+    private fun rerun(command: String) {
+        val turn = assistant.handle(UserInput(command), suggested = true)
+        latest = turn.turnId
+        choices = turn.choices
+        deliver(turn)
+    }
+
     fun voices() = voice.voices()
 
     private fun changed() {
@@ -121,9 +203,11 @@ class Brain private constructor(private val context: Context) {
         if (source == Source.TEXT) stop()
         notice = null
         val turn = assistant.handle(UserInput(input, source, System.currentTimeMillis()))
+        latest = turn.turnId
+        thinking = false
         if (!repeat) add(Message(true, input, turn.private))
         choices = turn.choices
-        deliver(turn)
+        if (turn.needsModel && modelReady) askModel(input, turn) else deliver(turn)
         // Ask once; on approval the same request runs again by itself.
         if (turn.permission == "contacts" && !repeat) {
             need(Manifest.permission.READ_CONTACTS) { ok ->
@@ -226,6 +310,8 @@ class Brain private constructor(private val context: Context) {
 
     fun cancel() {
         choices = emptyList()
+        thinking = false
+        latest = -1
         pending = null
         voice.stop()
         assistant.cancel()

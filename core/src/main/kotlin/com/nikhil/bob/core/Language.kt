@@ -9,7 +9,10 @@ data class Normalized(val original: String, val text: String, val negated: Boole
 object LanguageNormalizer {
     private val variants = listOf(
         "cheyyi|cheyi|chei|cheyyandi|cheyandi|cheyy|chedy|chesy|chye" to "chey",
-        "opan|oapen" to "open",
+        "opan|oapen|opn|opne|oepn|opem|oprn|ope|opeen" to "open",
+        "instgram|instagarm|instagam|intagram|instragram|instagrm" to "instagram",
+        "watsap|whatsap|whatsup|wathsapp" to "whatsapp",
+        "yutube|youtbe|utube|you tube" to "youtube",
         "kaal" to "call",
         "taimar" to "timer",
         "alaaram|alaram" to "alarm",

@@ -9,13 +9,20 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.nikhil.bob"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
-        versionName = "0.2.$versionCode"
+        versionName = "0.3.$versionCode"
+        System.getenv("BOB_ABI")?.let { ndk { abiFilters += it } }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    signingConfigs {
+        getByName("debug") { System.getenv("BOB_KEYSTORE")?.let { storeFile = file(it) } }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -25,6 +32,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    // Runs the language model on the phone. It gets no network: the manifest removes INTERNET.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")

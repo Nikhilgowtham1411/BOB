@@ -20,6 +20,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.nikhil.bob.BuildConfig
 import com.nikhil.bob.core.SessionState
 import kotlin.math.abs
 
@@ -177,10 +178,11 @@ class BobOverlayService : AccessibilityService() {
         }
         render = {
             state.text = when {
+                brain.thinking -> "BOB · AI alochisthundi..."
                 brain.state == SessionState.LISTENING -> "BOB · vintunna..."
                 brain.state == SessionState.SPEAKING -> "BOB · matladuthunna..."
                 brain.state == SessionState.EXECUTING -> "BOB · chesthunna..."
-                else -> "BOB"
+                else -> "BOB ${BuildConfig.VERSION_NAME}"
             }
             val text = brain.data.messages.takeLast(6).joinToString("\n\n") { (if (it.fromUser) "Nuvvu: " else "BOB: ") + it.text }
             if (chat.text.toString() != text) {
