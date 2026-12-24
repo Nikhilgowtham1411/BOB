@@ -16,8 +16,8 @@ import com.nikhil.bob.core.ActionStatus
 private typealias Node = AccessibilityNodeInfo
 
 /**
- * Moves around inside supported apps. It reads the screen only while running a command, and never
- * presses a send, call, pay or delete control. App updates can change ids, so every step can fail honestly.
+ * Moves around inside supported apps. It reads the screen only while running a command. The one
+ * button with an outside effect it presses is WhatsApp's Send, only for [Action.Send]; never call, pay or delete. App updates can change ids, so every step can fail honestly.
  */
 class Navigator(private val service: AccessibilityService) {
     private val main = Handler(Looper.getMainLooper())
@@ -62,6 +62,10 @@ class Navigator(private val service: AccessibilityService) {
             is Action.Scroll -> later(400) { scroll(action.forward, done) }
             is Action.Navigate -> navigate(action, done)
             is Action.OpenChat -> openChat(action, done)
+            is Action.Send -> openChat(Action.OpenChat(action.name, action.body)) { typed ->
+                // Only a draft this run typed into the verified chat may be sent.
+                if (typed.status == ActionStatus.DONE) pressSend(action, done) else done(typed)
+            }
             else -> done(fail("Adi cheyyalenu."))
         }
     }
@@ -269,6 +273,26 @@ class Navigator(private val service: AccessibilityService) {
                 fail("Chat open chesa, kani type cheyyalekapoya.")
             },
         )
+    }
+
+    private fun pressSend(action: Action.Send, done: (ActionResult) -> Unit) {
+        val pkg = packages.getValue("whatsapp")
+        val unsent = "${action.name} chat lo message type chesa, kani Send nokkalekapoya. Adi inka vellaledu."
+        fun button(root: Node) = root.findAccessibilityNodeInfosByViewId("$pkg:id/send").firstOrNull { it.isVisibleToUser }
+        // The button replaces the microphone a moment after the text appears.
+        poll(6, { root(pkg)?.takeIf { header(it, action.name) && entry(it)?.text?.toString() == action.body }?.let(::button) }, { done(fail(unsent)) }) { send ->
+            if (!click(send)) return@poll done(fail(unsent))
+            poll(8, {
+                root(pkg)?.takeIf { r ->
+                    header(r, action.name) && entry(r)?.text?.toString() != action.body &&
+                        all(r).any { !it.isEditable && it.text?.toString() == action.body }
+                }
+            }, {
+                done(result(ActionStatus.HANDED_OFF, "Send nokkanu, kani message chat lo verify cheyyalekapoya. WhatsApp check chey."))
+            }) {
+                done(result(ActionStatus.DONE, "${action.name} ki WhatsApp message pampa: \"${action.body}\". Net lekapothe pending lo untundi; tick check chey."))
+            }
+        }
     }
 
     private fun setText(node: Node, text: String) = node.performAction(

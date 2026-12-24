@@ -8,7 +8,7 @@ enum class IntentType {
     GREETING, SMALL_TALK, HELP, TIME,
     OPEN_APP, CALL, MESSAGE, TIMER, ALARM, DRAFT_REPLY,
     SET_STATUS, SAVE_MEMORY, SHOW_MEMORY, FORGET_MEMORY,
-    NAVIGATE, CHAT, BACK, SCROLL,
+    NAVIGATE, CHAT, BACK, SCROLL, DEVICE,
     CANCEL, ADVICE, UNSUPPORTED, UNKNOWN,
 }
 
@@ -31,14 +31,20 @@ enum class Status(val label: String, val template: String) {
 
 sealed interface Action {
     data class OpenApp(val name: String) : Action
-    data class Dial(val number: String) : Action
-    data class Sms(val number: String, val body: String) : Action
+    data class Call(val name: String, val number: String) : Action
+    /** Actually sends. [name] is the contact's saved name, or the number when there is none. */
+    data class Send(val name: String, val number: String, val body: String, val channel: Channel) : Action
+    data class Torch(val on: Boolean) : Action
+    /** Android does not let apps switch Bluetooth or Wi-Fi, so these open the settings screen. */
+    data class SystemPanel(val bluetooth: Boolean) : Action
+    data object Downloads : Action
+    data class Play(val query: String, val app: String?) : Action
     data class Timer(val seconds: Int) : Action
     data class Alarm(val hour: Int, val minute: Int) : Action
     data class Share(val text: String) : Action
     /** A named section inside an app, from [Destinations]. */
     data class Navigate(val app: String, val destination: String) : Action
-    /** Opens a WhatsApp chat and optionally types a draft. It never sends. */
+    /** Opens a WhatsApp chat and optionally types a draft. It never sends; see [Send]. */
     data class OpenChat(val chat: String, val message: String?) : Action
     data object Back : Action
     data class Scroll(val forward: Boolean) : Action
@@ -84,4 +90,8 @@ data class AssistantTurn(
     val needsModel: Boolean = false,
     /** Holds memory, numbers or message text: never send it to a model. */
     val private: Boolean = false,
+    /** Answers the owner can tap instead of typing. */
+    val choices: List<String> = emptyList(),
+    /** "contacts" when this request can run once that permission is granted. */
+    val permission: String? = null,
 )

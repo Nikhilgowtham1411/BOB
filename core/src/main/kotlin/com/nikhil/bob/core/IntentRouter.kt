@@ -46,6 +46,8 @@ class IntentRouter {
         memory(n)?.let { return it }
         // A message body may contain "vaddu" or "don't" without cancelling the message.
         numberedMessage(n)?.let { return it }
+        Commanding.message(n)?.let { return it }
+        Commanding.device(n)?.let { return it }
         if (n.negated) return result(IntentType.CANCEL)
         if (n.asksAdvice) return result(IntentType.ADVICE)
         if (has(t, "explain|gurinchi")) return result(IntentType.UNSUPPORTED, mapOf("what" to "explain"))
@@ -98,7 +100,10 @@ class IntentRouter {
         if (has(t, "andariki|everyone|bulk")) return result(IntentType.UNSUPPORTED, mapOf("what" to "bulk"))
         if (has(t, "sms|message")) return message(n)
         if (has(t, "call|dial|phone chey")) {
-            return result(IntentType.CALL, mapOf("number" to phoneNumber(t), "person" to person(t)), "number")
+            if (has(t, "whatsapp|video")) return result(IntentType.UNSUPPORTED, mapOf("what" to "whatsapp_call"))
+            val number = phoneNumber(t)
+            val person = if (number == null) Commanding.callee(t) else null
+            return result(IntentType.CALL, mapOf("to" to (number ?: person)), "to")
         }
         val verb = "(?:open|teruvu)(?: chey)?"
         val app = (Regex("^$verb (.+)$").find(t) ?: Regex("^(.+?) $verb$").find(t))?.groupValues?.get(1)
@@ -163,6 +168,8 @@ class IntentRouter {
         val m = Regex("^whatsapp (?:lo|loni) (.+?)(?: ani unt\\w+| ani undi)?(?: chat)?(?: adi)? open (?:chesi|chey)(?: (.*))?$")
             .find(n.text) ?: return null
         val tail = m.groupValues[2].removePrefix("and ").trim()
+        // "say / cheppu / pampu" sends; "type chey / rayi" only writes a draft.
+        val sends = tail.startsWith("say ") || Regex("(?:cheppu|pampu|pettu)$").containsMatchIn(tail)
         val message = when {
             tail.startsWith("say ") -> tail.removePrefix("say ")
             else -> Regex("^(.+?) (?:ani )?(?:cheppu|pampu|pettu|type chey|rayi)$").find(tail)?.groupValues?.get(1)
@@ -172,22 +179,16 @@ class IntentRouter {
             val at = n.original.lowercase().lastIndexOf(it)
             if (at >= 0) n.original.substring(at, at + it.length) else it
         }
-        return result(IntentType.CHAT, mapOf("chat" to m.groupValues[1], "message" to asTyped), "chat")
+        return result(IntentType.CHAT, mapOf("chat" to m.groupValues[1], "message" to asTyped, "send" to sends.toString()), "chat")
     }
-
-    private fun person(t: String) = Regex("^(?:(?:please|naa) )?([\\p{L}]+?)(?: ki|ki) ").find(t)?.groupValues?.get(1)
-        ?.takeIf { it !in setOf("oka", "aa", "ee", "same") }
 
     private fun message(n: Normalized): IntentResult {
         val found = phone.find(n.original)
         val after = found?.let { n.original.substring(it.range.last + 1) }
             ?: n.original.substringAfter(':', "")
         val body = after.trim().removePrefix("ki ").removePrefix(":").trim()
-        return result(
-            IntentType.MESSAGE,
-            mapOf("number" to phoneNumber(n.original), "person" to person(n.text), "body" to body),
-            "number", "body",
-        )
+        val channel = if (has(n.text, "whatsapp")) "WHATSAPP" else if (has(n.text, "sms")) "SMS" else null
+        return result(IntentType.MESSAGE, mapOf("to" to phoneNumber(n.original), "body" to body, "channel" to channel), "to", "body")
     }
 
     private fun status(t: String): IntentResult? {

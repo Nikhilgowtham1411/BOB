@@ -1,6 +1,10 @@
 package com.nikhil.bob
 
 import android.app.UiAutomation
+import android.content.ContentProviderOperation
+import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,6 +37,30 @@ class DeviceTest {
         return found
     }
 
+    private fun addContact(name: String, number: String) {
+        val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        automation.adoptShellPermissionIdentity("android.permission.WRITE_CONTACTS")
+        try {
+            val raw = ContactsContract.RawContacts.CONTENT_URI
+            val data = ContactsContract.Data.CONTENT_URI
+            fun row(mime: String) = ContentProviderOperation.newInsert(data)
+                .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                .withValue(ContactsContract.Data.MIMETYPE, mime)
+            instrumentation.targetContext.contentResolver.applyBatch(
+                ContactsContract.AUTHORITY,
+                arrayListOf(
+                    ContentProviderOperation.newInsert(raw)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null).build(),
+                    row(StructuredName.CONTENT_ITEM_TYPE).withValue(StructuredName.DISPLAY_NAME, name).build(),
+                    row(Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER, number).build(),
+                ),
+            )
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
     private fun shot(name: String) = shell("screencap -p /data/local/tmp/bob-screens/$name.png")
 
     @Test fun bubbleOpensPopupAndRunsCommands() {
@@ -45,7 +73,7 @@ class DeviceTest {
 
         val launch = instrumentation.targetContext.packageManager.getLaunchIntentForPackage(app)!!
         instrumentation.targetContext.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        device.need(By.text("Settings"), "app screen")
+        device.need(By.desc("Settings"), "app screen")
         shot("1-app")
         device.pressHome()
 
@@ -72,5 +100,16 @@ class DeviceTest {
         say("back po")
         assertTrue("back did not leave settings", device.wait(Until.gone(By.pkg("com.android.settings")), 20_000))
         shot("4-back")
+
+        // Sending by contact name, end to end, with no tap after the command.
+        addContact("Testy", "15555215554")
+        shell("pm grant $app android.permission.READ_CONTACTS")
+        shell("pm grant $app android.permission.SEND_SMS")
+        device.pressHome()
+        say("send hello to Testy")
+        Thread.sleep(8_000)
+        device.need(By.desc("Open BOB assistant"), "bubble").click()
+        device.need(By.textContains("Message sent to Testy"), "sent confirmation")
+        shot("5-sms")
     }
 }

@@ -10,7 +10,7 @@ BOB has **no internet permission**. The manifest removes `INTERNET` and `ACCESS_
 | Contacts | Read on the phone when a command names a person. Not copied or stored, apart from names appearing in chat history. |
 | SMS | Sent by Android's SmsManager through the mobile network to the recipient. Carrier charges apply. |
 | WhatsApp messages | Typed and sent inside the WhatsApp app, which uses its own network and privacy terms. |
-| Calls, searches, share, export | Handed to the app you chose. Export writes an **unencrypted** file where you pick. |
+| Calls, media search, share, export | Handed to the app you chose. Export writes an **unencrypted** file where you pick. |
 
 The speech recognizer and speech engine are other apps with their own permissions and privacy settings. BOB cannot verify what they do internally.
 

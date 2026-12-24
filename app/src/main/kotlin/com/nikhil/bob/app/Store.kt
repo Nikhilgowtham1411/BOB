@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import com.nikhil.bob.core.Channel
 import com.nikhil.bob.core.MemoryCategory
 import com.nikhil.bob.core.MemoryItem
 import com.nikhil.bob.core.Source
@@ -26,6 +27,7 @@ data class Settings(
     val voice: String = "",
     val rate: Float = 1f,
     val pitch: Float = 1f,
+    val channel: Channel = Channel.SMS,
 )
 
 data class Data(
@@ -52,7 +54,8 @@ data class Data(
         .put(
             "settings",
             JSONObject().put("speak", settings.speakReplies).put("continuous", settings.continuous)
-                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble()),
+                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble())
+                .put("channel", settings.channel.name),
         )
 
     companion object {
@@ -75,6 +78,7 @@ data class Data(
                 Settings(
                     s.getBoolean("speak"), s.getBoolean("continuous"), s.getString("voice"),
                     s.getDouble("rate").toFloat(), s.getDouble("pitch").toFloat(),
+                    Channel.valueOf(s.optString("channel", Channel.SMS.name)),
                 ),
             )
         }

@@ -1,12 +1,15 @@
 package com.nikhil.bob.app
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nikhil.bob.core.Action
 import com.nikhil.bob.core.ActionProposal
 import com.nikhil.bob.core.ActionResult
 import com.nikhil.bob.core.ActionStatus
@@ -54,7 +57,38 @@ class Brain private constructor(private val context: Context) {
         }
     }
 
-    private val assistant = AssistantOrchestrator(memory, { data.status }, { s -> update { it.copy(status = s) } })
+    private val assistant = AssistantOrchestrator(
+        memory, { data.status }, { s -> update { it.copy(status = s) } },
+        contacts = { readContacts(context) }, defaultChannel = { data.settings.channel },
+    )
+
+    /** Names to offer as buttons when the assistant asks "which one?". */
+    var choices by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** A permission the screen should ask for now; [afterPermission] resumes the request. */
+    var permissionRequest by mutableStateOf<String?>(null)
+        private set
+    private var afterPermission: ((Boolean) -> Unit)? = null
+
+    private fun need(permission: String, resume: (Boolean) -> Unit) {
+        afterPermission = resume
+        permissionRequest = permission
+        // Only an activity can show the system dialog.
+        if (!appVisible) {
+            BobOverlayService.instance?.closePanel()
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    var appVisible = false
+
+    fun permissionAnswered(granted: Boolean) {
+        val resume = afterPermission
+        afterPermission = null
+        permissionRequest = null
+        resume?.invoke(granted)
+    }
     private var handsFree = false
     private val voice = Voice(
         context,
@@ -82,13 +116,20 @@ class Brain private constructor(private val context: Context) {
         changed()
     }
 
-    fun send(input: String, source: Source = Source.TEXT) {
+    fun send(input: String, source: Source = Source.TEXT, repeat: Boolean = false) {
         if (input.isBlank()) return
         if (source == Source.TEXT) stop()
         notice = null
         val turn = assistant.handle(UserInput(input, source, System.currentTimeMillis()))
-        add(Message(true, input, turn.private))
+        if (!repeat) add(Message(true, input, turn.private))
+        choices = turn.choices
         deliver(turn)
+        // Ask once; on approval the same request runs again by itself.
+        if (turn.permission == "contacts" && !repeat) {
+            need(Manifest.permission.READ_CONTACTS) { ok ->
+                if (ok) send(input, source, repeat = true) else notice = "Contacts permission lekunda peru tho vethakalenu. Number cheppu."
+            }
+        }
     }
 
     private fun add(message: Message) = update { it.copy(messages = (it.messages + message).takeLast(200)) }
@@ -160,19 +201,31 @@ class Brain private constructor(private val context: Context) {
         val action = assistant.confirm(proposal.id) ?: return
         state = assistant.session.state
         changed()
-        execute(context, action) { result -> finished(result) }
+        perform(action)
+    }
+
+    private fun perform(action: Action) {
+        execute(context, action) { result ->
+            val missing = result.errorCode?.takeIf { it.startsWith(NEEDS) }?.removePrefix(NEEDS)
+            if (missing == null) {
+                finished(result)
+            } else {
+                need(missing) { ok -> if (ok) perform(action) else finished(result) }
+            }
+        }
     }
 
     private fun finished(result: ActionResult) {
         val turn = assistant.report(result)
         state = turn.state
-        add(Message(false, turn.replyText))
+        add(Message(false, turn.replyText, private = true))
         // The user is usually looking at the other app by now.
         if (BobOverlayService.instance?.panelOpen != true) Toast.makeText(context, result.summary, Toast.LENGTH_LONG).show()
         if (result.status != ActionStatus.HANDED_OFF && data.settings.speakReplies) speak(turn)
     }
 
     fun cancel() {
+        choices = emptyList()
         pending = null
         voice.stop()
         assistant.cancel()

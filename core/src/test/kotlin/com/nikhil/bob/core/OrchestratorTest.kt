@@ -13,14 +13,16 @@ class OrchestratorTest {
     private fun say(text: String) = bot.handle(UserInput(text))
     private fun action(text: String) = say(text).proposal?.action
 
+    private fun sms(n: String, body: String) = Action.Send(n, n, body, Channel.SMS)
+
     @Test fun deviceActionsBecomeProposals() {
         assertEquals(Action.OpenApp("camera"), action("camera open chey"))
         assertEquals(Action.OpenApp("youtube"), action("youtube open cheyyi"))
         assertEquals(Action.OpenApp("camera"), action("Open the camera"))
         assertEquals(Action.Timer(300), action("5 minutes timer start chey"))
         assertEquals(Action.Alarm(7, 0), action("repu morning 7 ki alarm pettu"))
-        assertEquals(Action.Dial("9876543210"), action("call 98765 43210"))
-        assertEquals(Action.Sms("9876543210", "Nenu 5 mins lo vasta"), action("sms 9876543210 Nenu 5 mins lo vasta"))
+        assertEquals(Action.Call("9876543210", "9876543210"), action("call 98765 43210"))
+        assertEquals(sms("9876543210", "Nenu 5 mins lo vasta"), action("sms 9876543210 Nenu 5 mins lo vasta"))
     }
 
     @Test fun negationNeverProposes() {
@@ -45,10 +47,10 @@ class OrchestratorTest {
 
     @Test fun missingSlotsAreAskedThenFilled() {
         assertNull(say("amma ki call chey").proposal)
-        assertEquals(Action.Dial("9876543210"), action("9876543210"))
+        assertEquals(Action.Call("9876543210", "9876543210"), action("9876543210"))
         assertNull(say("message pampu").proposal)
         assertNull(say("9123456780").proposal)
-        assertEquals(Action.Sms("9123456780", "Intiki vastunna"), action("Intiki vastunna"))
+        assertEquals(sms("9123456780", "Intiki vastunna"), action("Intiki vastunna"))
         assertNull(say("timer pettu").proposal)
         assertEquals(Action.Timer(600), action("10"))
     }
@@ -67,10 +69,9 @@ class OrchestratorTest {
 
     @Test fun confirmationIsSingleUseAndNeverImplied() {
         val first = say("call 9876543210").proposal!!
-        assertTrue(first.requiresConfirmation)
+        assertTrue(!first.requiresConfirmation)
         assertEquals(SessionState.AWAITING_CONFIRMATION, bot.session.state)
-        assertEquals(first.id, say("sare").proposal?.id)
-        assertEquals(Action.Dial("9876543210"), bot.confirm(first.id))
+        assertEquals(Action.Call("9876543210", "9876543210"), bot.confirm(first.id))
         assertNull(bot.confirm(first.id))
     }
 
@@ -85,9 +86,7 @@ class OrchestratorTest {
         assertEquals(Action.OpenApp("youtube"), action("adi open chey"))
         say("amma ki call chey")
         say("9876543210")
-        assertEquals(Action.Dial("9876543210"), action("same person ki call chey"))
         assertNull(say("nanna ki call chey").proposal)
-        assertNull(say("same person ki call chey").proposal)
     }
 
     @Test fun memoryIsExplicitAndPausable() {
@@ -116,8 +115,8 @@ class OrchestratorTest {
     }
 
     @Test fun messageBodyMayContainRefusalWords() {
-        assertEquals(Action.Sms("9876543210", "ivala raavaddu, don't wait"), action("sms 9876543210 ivala raavaddu, don't wait"))
-        assertEquals(Action.Sms("9876543210", "alarm pettu"), action("sms 9876543210 alarm pettu"))
+        assertEquals(sms("9876543210", "ivala raavaddu, don't wait"), action("sms 9876543210 ivala raavaddu, don't wait"))
+        assertEquals(sms("9876543210", "alarm pettu"), action("sms 9876543210 alarm pettu"))
         assertNull(say("sms 9876543210 pampaku").proposal)
         assertNull(say("don't send message to 9876543210").proposal)
     }
@@ -136,7 +135,7 @@ class OrchestratorTest {
     @Test fun replyCanNameItsStatus() {
         val proposal = say("busy ani reply ivvu").proposal!!
         assertEquals(Action.Share(Status.BUSY.template), proposal.action)
-        assertTrue(proposal.requiresConfirmation)
+        assertTrue(!proposal.requiresConfirmation)
         assertEquals(Status.FREE, status)
     }
 
@@ -151,19 +150,19 @@ class OrchestratorTest {
         assertNull(say("reels ki vellaku").proposal)
     }
 
-    @Test fun lowRiskRunsWithoutATapButDraftsDoNot() {
+    @Test fun directCommandsRunWithoutATap() {
         assertTrue(!say("reels ki po").proposal!!.requiresConfirmation)
         assertTrue(!say("5 minutes timer").proposal!!.requiresConfirmation)
-        assertTrue(say("call 9876543210").proposal!!.requiresConfirmation)
+        assertTrue(!say("call 9876543210").proposal!!.requiresConfirmation)
     }
 
     @Test fun whatsAppChatWithDraft() {
         val screenshot = "WhatsApp lo personal notes ani untadhi adhi open CHESI say hi"
         val proposal = say(screenshot).proposal!!
-        assertEquals(Action.OpenChat("personal notes", "hi"), proposal.action)
-        assertTrue(proposal.requiresConfirmation)
+        assertEquals(Action.Send("personal notes", "", "hi", Channel.WHATSAPP), proposal.action)
+        assertTrue(!proposal.requiresConfirmation)
         assertEquals(Action.OpenChat("amma", null), action("whatsapp lo amma chat open chey"))
-        assertEquals(Action.OpenChat("ravi", "Vastunna"), action("WhatsApp lo ravi open chesi Vastunna ani cheppu"))
+        assertEquals(Action.Send("ravi", "", "Vastunna", Channel.WHATSAPP), action("WhatsApp lo ravi open chesi Vastunna ani cheppu"))
     }
 
     @Test fun busyWithAConditionIsAStatus() {

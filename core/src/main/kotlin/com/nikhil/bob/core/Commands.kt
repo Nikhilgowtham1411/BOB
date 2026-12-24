@@ -40,8 +40,11 @@ data class ModelCommand(val type: String, val args: Map<String, String>) {
                 val minute = (args["minute"] ?: "0").toIntOrNull()?.takeIf { it in 0..59 } ?: return null
                 Action.Alarm(hour, minute)
             }
-            "call" -> number()?.let(Action::Dial)
-            "sms" -> Action.Sms(number() ?: return null, text("body", 500) ?: return null)
+            "call" -> number()?.let { Action.Call(it, it) }
+            "sms" -> {
+                val to = number() ?: return null
+                Action.Send(to, to, text("body", 500) ?: return null, Channel.SMS)
+            }
             "back" -> Action.Back
             "scroll" -> Action.Scroll(args["direction"] != "up")
             else -> null

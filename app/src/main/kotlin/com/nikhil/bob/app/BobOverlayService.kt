@@ -138,6 +138,7 @@ class BobOverlayService : AccessibilityService() {
             maxLines = 3
         }
         val scroll = ScrollView(this).apply { addView(chat) }
+        val choices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val content = object : LinearLayout(this) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
@@ -151,6 +152,7 @@ class BobOverlayService : AccessibilityService() {
             addView(row(weighted(state), button("App") { openApp(false) }, button("✕") { closePanel() }))
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, dp(170)))
             addView(notice)
+            addView(choices)
             addView(confirm)
             addView(
                 row(
@@ -187,6 +189,8 @@ class BobOverlayService : AccessibilityService() {
             }
             notice.text = brain.notice.orEmpty()
             notice.visibility = if (brain.notice == null) View.GONE else View.VISIBLE
+            choices.removeAllViews()
+            brain.choices.forEach { name -> choices.addView(button(name) { brain.send(name) }) }
             summary.text = brain.pending?.summary.orEmpty()
             confirm.visibility = if (brain.pending == null) View.GONE else View.VISIBLE
         }
