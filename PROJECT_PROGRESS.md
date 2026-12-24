@@ -119,6 +119,26 @@ For every meaningful change, add a newest-first dated entry containing:
 - Known issues, follow-up tasks and any coordination needed.
 
 ## Change log
+### 2026-12-24 — Claude — direct messaging, contacts, calls, phone actions, UI (code in 3cf3007)
+
+This entry was meant to be in 3cf3007 itself; an editing error left it out, so it follows in its own commit.
+
+**Base:** includes ChatGPT's retro-future UI (PR #12, cherry-picked). Not included: PR #11 (network TTS voices conflict with `docs/PRIVACY.md`) and PR #10 (notifications, still open).
+
+**Changes**
+- `core`: new `Contacts.kt` (name matching, mom/amma and dad/nanna) and `Commanding.kt` (send / tell / same message / call / torch / Bluetooth / Wi-Fi / downloads / play). `Orchestrator` resolves recipients, asks which contact when unsure, keeps last recipient and message for follow-ups. `Action.Sms`/`Dial` replaced by `Action.Send`/`Call`.
+- **Behaviour change:** explicit commands run without a confirm tap (owner's request). Only model-suggested actions still need one. Negated, "should I", bulk, money and attachment requests send nothing.
+- `app`: `Phone.kt` (contacts, SMS with sent-result receiver), WhatsApp Send in `Navigator.kt` after checking the chat title, direct calls, permissions asked on first use then the command resumes, default SMS/WhatsApp setting.
+- UI: rebuilt `MainActivity.kt` on the retro-future palette (one send/stop/mic button, tappable examples and contact choices, keyboard send, grouped settings).
+- Permissions added: `READ_CONTACTS`, `SEND_SMS`, `CALL_PHONE`.
+- Tests: `MessagingTest.kt` new; old tests updated; `DeviceTest` adds a contact and sends an SMS on the emulator.
+
+**Alternatives:** WhatsApp has no official API for silent sending from a personal account, so accessibility automation is used; app updates can break it and WhatsApp's terms restrict automation. `ACTION_SENDTO` (opens a composer) was rejected for SMS.
+
+**Checks:** local `core` tests 43 passed, 0 failed. CI: see Actions for 3cf3007.
+
+**Not verified:** real phone SMS, WhatsApp sending, calls, play, microphone. **Pending:** on-device LLM (LiteRT-LM needs Kotlin 2.2+ and minSdk 24), notification reading.
+
 ### 2026-12-24 — ChatGPT: Retro-Future BOB UI and zero-extra-tap launch
 - Branch: `chatgpt/retrofuture-ui`, based on `claude/assistant-v2`.
 - Files changed: `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`, `app/src/main/kotlin/com/nikhil/bob/app/BobOverlayService.kt`, and this log.
