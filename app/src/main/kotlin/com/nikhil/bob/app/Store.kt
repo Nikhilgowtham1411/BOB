@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import com.nikhil.bob.core.Channel
 import com.nikhil.bob.core.MemoryCategory
 import com.nikhil.bob.core.MemoryItem
 import com.nikhil.bob.core.Source
@@ -17,15 +18,16 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Message(val fromUser: Boolean, val text: String)
+/** [private] messages are never given to a model. */
+data class Message(val fromUser: Boolean, val text: String, val private: Boolean = false)
 
 data class Settings(
     val speakReplies: Boolean = true,
     val continuous: Boolean = false,
-    val systemRecognizer: Boolean = false,
     val voice: String = "",
     val rate: Float = 1f,
     val pitch: Float = 1f,
+    val channel: Channel = Channel.SMS,
 )
 
 data class Data(
@@ -36,7 +38,7 @@ data class Data(
     val settings: Settings = Settings(),
 ) {
     fun toJson(): JSONObject = JSONObject()
-        .put("messages", JSONArray(messages.map { JSONObject().put("u", it.fromUser).put("t", it.text) }))
+        .put("messages", JSONArray(messages.map { JSONObject().put("u", it.fromUser).put("t", it.text).put("p", it.private) }))
         .put(
             "memories",
             JSONArray(
@@ -52,8 +54,8 @@ data class Data(
         .put(
             "settings",
             JSONObject().put("speak", settings.speakReplies).put("continuous", settings.continuous)
-                .put("systemRecognizer", settings.systemRecognizer)
-                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble()),
+                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble())
+                .put("channel", settings.channel.name),
         )
 
     companion object {
@@ -62,7 +64,7 @@ data class Data(
             val f = o.getJSONArray("memories")
             val s = o.getJSONObject("settings")
             return Data(
-                List(m.length()) { m.getJSONObject(it).let { x -> Message(x.getBoolean("u"), x.getString("t")) } },
+                List(m.length()) { m.getJSONObject(it).let { x -> Message(x.getBoolean("u"), x.getString("t"), x.optBoolean("p")) } },
                 List(f.length()) {
                     val x = f.getJSONObject(it)
                     MemoryItem(
@@ -74,9 +76,9 @@ data class Data(
                 o.getBoolean("memoryPaused"),
                 Status.valueOf(o.getString("status")),
                 Settings(
-                    s.getBoolean("speak"), s.getBoolean("continuous"), s.getBoolean("systemRecognizer"),
-                    s.getString("voice"),
+                    s.getBoolean("speak"), s.getBoolean("continuous"), s.getString("voice"),
                     s.getDouble("rate").toFloat(), s.getDouble("pitch").toFloat(),
+                    Channel.valueOf(s.optString("channel", Channel.SMS.name)),
                 ),
             )
         }

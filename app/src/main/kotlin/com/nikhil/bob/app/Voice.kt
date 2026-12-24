@@ -66,15 +66,21 @@ class Voice(
         return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, (++utterance).toString()) == TextToSpeech.SUCCESS
     }
 
-    fun listen(useSystemRecognizer: Boolean) {
+    /**
+     * Only Android's on-device recognizer (Android 12+) is used. The default recognizer may send audio
+     * to a server, so there is deliberately no fallback to it.
+     */
+    fun listen() {
         stop()
-        val onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-        val r = when {
-            useSystemRecognizer && SpeechRecognizer.isRecognitionAvailable(context) ->
-                SpeechRecognizer.createSpeechRecognizer(context)
-            Build.VERSION.SDK_INT >= 31 && onDevice -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            else -> return onError("On-device voice ledu. Settings lo \"System speech service\" on chey.")
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            onError("Ee phone lo offline speech recognition ledu, anduke mic off. Audio bayataki pampanu. Type chey.")
+            return
         }
+        val r = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
+            .getOrElse {
+                onError("Offline speech service start avvaledu. Type chey.")
+                return
+            }
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
             private fun current() = recognizer === r
@@ -83,16 +89,33 @@ class Voice(
             override fun onResults(results: Bundle?) {
                 if (!current()) return
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (text.isNullOrBlank()) onError("Vinabadaledu.") else onResult(text)
+                if (text.isNullOrBlank()) onError("Clear ga vinapadaledu. Malli cheppu.")
+                else {
+                    recognizer?.destroy()
+                    recognizer = null
+                    onResult(text)
+                }
             }
             override fun onError(error: Int) {
                 if (!current()) return
+                recognizer?.destroy()
+                recognizer = null
                 onError(
                     when (error) {
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Vinabadaledu."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mic permission kavali."
-                        12, 13 -> "Telugu voice pack ledu. Download chey, leda Settings lo \"System speech service\" on chey."
-                        else -> "Voice error $error."
+                        SpeechRecognizer.ERROR_AUDIO -> "Mic audio access problem. Mic permission and phone mic check chey."
+                        SpeechRecognizer.ERROR_CLIENT -> "Voice session stop ayyindi. Mic malli tap chey."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission allow cheyyali."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "Offline speech pack ledu. Phone speech settings lo offline language download chey."
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "Nee voice clear ga detect kaaledu. Konchem daggara ga, slow ga matladu."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service busy ga undi. Oka second tarvatha try chey."
+                        SpeechRecognizer.ERROR_SERVER -> "Speech service server error. Konchem sepu tarvatha try chey."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                            "Telugu recognition ee phone speech service lo support ledu. Speech Services lo Telugu language add chey."
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                            "Telugu speech pack download avvali. Phone speech settings lo Telugu install chey."
+                        else -> "Voice recognition failed (code $error). Speech Services update chey."
                     },
                 )
             }
@@ -102,12 +125,26 @@ class Voice(
             override fun onPartialResults(partialResults: Bundle?) = Unit
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        r.startListening(
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "te-IN")
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
-        )
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "te-IN")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "te-IN")
+            .putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+
+        runCatching { r.startListening(intent) }.onFailure {
+            r.destroy()
+            if (recognizer === r) recognizer = null
+            onError("Mic start avvaledu. Permission, microphone privacy switch, and speech service check chey.")
+        }
+    }
+
+    /** Ends microphone capture but lets a reply finish playing. */
+    fun stopListening() {
+        recognizer?.destroy()
+        recognizer = null
     }
 
     /** Stops both speaking and listening. */

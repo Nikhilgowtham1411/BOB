@@ -16,7 +16,7 @@ class RuleResponseEngine : ResponseEngine {
             else -> Line("Hi! Roju ela gadichindi?", "హాయ్! రోజు ఎలా గడిచింది?")
         }
         IntentType.HELP -> Line(
-            "Ivi try chey:\n• WhatsApp open chey\n• 5 minutes timer\n• 6:30 am alarm\n• call 9876543210\n• busy ga unna → reply draft\n• gurthu pettuko ... / em gurthundi",
+            "Ivi try chey:\n• Instagram open chey, tarvatha: reels ki po\n• WhatsApp lo personal notes open chesi hi cheppu\n• next reel / back po\n• WhatsApp open chey\n• 5 minutes timer\n• 6:30 am alarm\n• call Amma\n• send hello to Rahul\n• Rahul ki late avthundi ani cheppu\n• same message to Suresh\n• torch on\n• open downloads\n• busy ga unna → reply draft\n• gurthu pettuko ... / em gurthundi",
             "ఇవి ట్రై చెయ్యి.",
         )
         IntentType.TIME -> "%d:%02d".format(hour, minute).let { Line("Ippudu time $it.", "ఇప్పుడు టైమ్ $it.") }
@@ -34,27 +34,25 @@ class RuleResponseEngine : ResponseEngine {
         IntentType.UNSUPPORTED -> when (intent.slots["what"]) {
             "reminder" -> Line("Reminders inka levu. Alarm leda timer pettagalanu.", "రిమైండర్లు ఇంకా లేవు.")
             "system" -> Line("Aa phone setting ni nenu marchalenu. Phone settings nunchi chey.", "ఆ సెట్టింగ్ నేను మార్చలేను.")
+            "attachment" -> Line("Photo, file, location, money inka pampalenu. Text messages matrame.", "టెక్స్ట్ మాత్రమే పంపగలను.")
+            "whatsapp_call" -> Line("WhatsApp/video call inka cheyyalenu. Normal call cheyagalanu.", "నార్మల్ కాల్ మాత్రమే చేయగలను.")
             "bulk" -> Line("Andariki okesari message pampanu. Okkokkariki draft cheyagalanu.", "అందరికీ ఒకేసారి పంపను.")
             else -> Line("Explain cheyadam inka raadu. Ippudu chinna panulu matrame.", "వివరించడం ఇంకా రాదు.")
         }
         else -> Line(
-            "Adi naaku inka artham kaledu. \"help\" ani adugu, em cheyagalano cheptha.",
-            "అది నాకు ఇంకా అర్థం కాలేదు.",
+            "Nenu exact ga catch cheyyalekapoya. Inko sari simple ga cheppu — app open cheyyala, call/message cheyyala, timer/alarm pettala, leka just matladala?",
+            "నువ్వు చెప్పింది సరిగ్గా అర్థం కాలేదు. ఇంకోసారి సింపుల్ గా చెప్పు.",
         )
     }
 
     override fun clarify(intent: IntentResult): Line {
-        val who = intent.slots["person"]?.replaceFirstChar { it.uppercase() }
         return when (intent.missingFields.first()) {
-            "number" -> if (who != null) {
-                Line("$who number cheppu. Naaku contacts access ledu.", "నంబర్ చెప్పు.")
-            } else {
-                Line("Evariki? Number cheppu.", "ఎవరికి? నంబర్ చెప్పు.")
-            }
+            "to" -> Line("Evariki? Peru leda number cheppu.", "ఎవరికి?")
             "body" -> Line("Message lo em rayali?", "మెసేజ్ లో ఏం రాయాలి?")
             "seconds" -> Line("Entha time? Example: 5 minutes.", "ఎంత టైమ్?")
             "time" -> Line("Enni gantalaki? Example: 6:30 am.", "ఎన్ని గంటలకి?")
-            "app" -> Line("Ye app open cheyyali?", "ఏ యాప్ ఓపెన్ చెయ్యాలి?")
+            "app" -> Line("Ye app lo? (Instagram, YouTube, WhatsApp...)", "ఏ యాప్ లో?")
+            "chat" -> Line("Ye chat open cheyyali?", "ఏ చాట్?")
             else -> Line("Em gurthu pettukovalo cheppu.", "ఏం గుర్తు పెట్టుకోవాలో చెప్పు.")
         }
     }

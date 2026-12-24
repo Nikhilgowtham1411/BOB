@@ -27,7 +27,7 @@ Each reply carries Tanglish text (shown) and Telugu script (spoken), because Tel
 | Notification listener | Opt-in replies | 3 |
 | CAMERA | Pose coach | 4 |
 
-No INTERNET permission in milestone 1.
+INTERNET is used only by the optional AI conversation (off by default). The accessibility service reads screens only while running a command.
 
 ## Threat model
 | Risk | Mitigation |

@@ -46,6 +46,8 @@ class IntentRouter {
         memory(n)?.let { return it }
         // A message body may contain "vaddu" or "don't" without cancelling the message.
         numberedMessage(n)?.let { return it }
+        Commanding.message(n)?.let { return it }
+        Commanding.device(n)?.let { return it }
         if (n.negated) return result(IntentType.CANCEL)
         if (n.asksAdvice) return result(IntentType.ADVICE)
         if (has(t, "explain|gurinchi")) return result(IntentType.UNSUPPORTED, mapOf("what" to "explain"))
@@ -77,6 +79,9 @@ class IntentRouter {
 
     private fun action(n: Normalized): IntentResult? {
         val t = n.text
+        inApp(n)?.let { return it }
+        // "busy ga unna, important aithe message cheyamanu" is a status, not a message to send.
+        if (phoneNumber(t) == null && !has(t, "reply|riplai|draft")) status(t)?.let { return it }
         if (has(t, "timer")) return result(IntentType.TIMER, mapOf("seconds" to durationSeconds(t)?.toString()), "seconds")
         if (has(t, "alarm")) return result(IntentType.ALARM, mapOf("time" to clockTime(t)), "time")
         if (has(t, "remind|reminder|gurthu chey")) return result(IntentType.UNSUPPORTED, mapOf("what" to "reminder"))
@@ -95,28 +100,95 @@ class IntentRouter {
         if (has(t, "andariki|everyone|bulk")) return result(IntentType.UNSUPPORTED, mapOf("what" to "bulk"))
         if (has(t, "sms|message")) return message(n)
         if (has(t, "call|dial|phone chey")) {
-            return result(IntentType.CALL, mapOf("number" to phoneNumber(t), "person" to person(t)), "number")
+            if (has(t, "whatsapp|video")) return result(IntentType.UNSUPPORTED, mapOf("what" to "whatsapp_call"))
+            val number = phoneNumber(t)
+            val person = if (number == null) Commanding.callee(t) else null
+            return result(IntentType.CALL, mapOf("to" to (number ?: person)), "to")
         }
-        val verb = "(?:open|teruvu)(?: chey)?"
+        val verb = "(?:open|teruvu)(?: chey| chesi)?"
         val app = (Regex("^$verb (.+)$").find(t) ?: Regex("^(.+?) $verb$").find(t))?.groupValues?.get(1)
             ?.removePrefix("the ")
-        if (app != null || t == "open chey" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
+        // Two "open"s means two steps, not one long app name.
+        if (app != null && "open" in app.split(' ')) return null
+        if (app != null || t == "open chey" || t == "open chesi" || t == "open") return result(IntentType.OPEN_APP, mapOf("app" to app), "app")
         return null
     }
 
-    private fun person(t: String) = Regex("^(?:(?:please|naa) )?([\\p{L}]+?)(?: ki|ki) ").find(t)?.groupValues?.get(1)
-        ?.takeIf { it !in setOf("oka", "aa", "ee", "same") }
+    /** Commands about what happens inside an app. */
+    private fun inApp(n: Normalized): IntentResult? {
+        val t = n.text
+        if (Regex("^(?:(?:back|venakki|venakku)(?: ki)?(?: (?:po|vellu|ra))?|go back)$").matches(t)) return result(IntentType.BACK)
+        Regex("^(?:(next|taruvata|tarvatha|previous) (?:reel|video|short)s?(?: ki po| chupinchu| pettu)?|scroll(?: (down|up|chey|kindaki|paiki))?|(kindaki|paiki) (?:po|scroll chey))$")
+            .find(t)?.let { m ->
+                val back = m.groupValues.any { it == "previous" || it == "up" || it == "paiki" }
+                return result(IntentType.SCROLL, mapOf("direction" to if (back) "up" else "down"))
+            }
+        val apps = Destinations.byApp.keys.joinToString("|")
+        val places = Destinations.words.keys.joinToString("|")
+        Regex("^(?:open )?(?:($apps) (?:lo |open chesi )?)?(?:the )?($places)(?: (?:tab|section|page))?(?: (?:loki|ki|lo))?(?: (?:po|vellu|vellandi|open chey|chupinchu|pettu))?$")
+            .find(t)?.let { m ->
+                val place = Destinations.words.getValue(m.groupValues[2])
+                val app = m.groupValues[1].ifEmpty {
+                    if (m.groupValues[2] in directWords) "instagram" else Destinations.defaultApp[place]
+                }
+                return result(IntentType.NAVIGATE, mapOf("app" to app, "destination" to place), "app")
+            }
+        return compoundNavigate(t) ?: chat(n)
+    }
+
+    private val directWords = setOf("dm", "dms")
+    private val goWords = setOf("open", "po", "vellu", "vellandi", "go", "check", "chupinchu", "chudu", "chudali")
+    private val fillerWords = setOf(
+        "chey", "lo", "loki", "ki", "the", "my", "na", "naa", "and", "then", "taruvata", "tarvatha", "tarvata",
+        "ani", "adi", "to", "in", "on", "please", "pls", "now", "tab", "section", "page", "pettu", "chesi",
+    )
+    // Why the user wants to go there; it does not change where to go.
+    private val reason = Regex(" (?:i (?:want|need) to (?:check|see|read)|i wanna (?:check|see|read)|to (?:check|see) who|who (?:texts|texted|messaged))\\b.*$")
+
+    /**
+     * "instagram open chey dms open chey": several steps that lead to one place. Every word must be
+     * understood, so a sentence that also asks to send or write something is not treated as navigation.
+     */
+    private fun compoundNavigate(t: String): IntentResult? {
+        val words = reason.replace(t, "").split(' ')
+        val apps = words.filter { it in Destinations.byApp }.toSet()
+        val places = words.mapNotNull { Destinations.words[it] }.toSet()
+        if (apps.size > 1 || places.size != 1 || words.none { it in goWords }) return null
+        val known = goWords + fillerWords + apps + Destinations.words.keys
+        if (words.any { it !in known }) return null
+        val place = places.single()
+        val app = apps.singleOrNull()
+            ?: if (words.any { it in directWords }) "instagram" else Destinations.defaultApp[place]
+        if (app != null && place !in Destinations.byApp.getValue(app)) return null
+        return result(IntentType.NAVIGATE, mapOf("app" to app, "destination" to place), "app")
+    }
+
+    /** "WhatsApp lo personal notes ani untadi, adi open chesi hi cheppu". */
+    private fun chat(n: Normalized): IntentResult? {
+        val m = Regex("^whatsapp (?:lo|loni) (.+?)(?: ani unt\\w+| ani undi)?(?: chat)?(?: adi)? open (?:chesi|chey)(?: (.*))?$")
+            .find(n.text) ?: return null
+        val tail = m.groupValues[2].removePrefix("and ").trim()
+        // "say / cheppu / pampu" sends; "type chey / rayi" only writes a draft.
+        val sends = tail.startsWith("say ") || Regex("(?:cheppu|pampu|pettu)$").containsMatchIn(tail)
+        val message = when {
+            tail.startsWith("say ") -> tail.removePrefix("say ")
+            else -> Regex("^(.+?) (?:ani )?(?:cheppu|pampu|pettu|type chey|rayi)$").find(tail)?.groupValues?.get(1)
+        }
+        // Restore the user's own capitalisation for the draft.
+        val asTyped = message?.let {
+            val at = n.original.lowercase().lastIndexOf(it)
+            if (at >= 0) n.original.substring(at, at + it.length) else it
+        }
+        return result(IntentType.CHAT, mapOf("chat" to m.groupValues[1], "message" to asTyped, "send" to sends.toString()), "chat")
+    }
 
     private fun message(n: Normalized): IntentResult {
         val found = phone.find(n.original)
         val after = found?.let { n.original.substring(it.range.last + 1) }
             ?: n.original.substringAfter(':', "")
         val body = after.trim().removePrefix("ki ").removePrefix(":").trim()
-        return result(
-            IntentType.MESSAGE,
-            mapOf("number" to phoneNumber(n.original), "person" to person(n.text), "body" to body),
-            "number", "body",
-        )
+        val channel = if (has(n.text, "whatsapp")) "WHATSAPP" else if (has(n.text, "sms")) "SMS" else null
+        return result(IntentType.MESSAGE, mapOf("to" to phoneNumber(n.original), "body" to body, "channel" to channel), "to", "body")
     }
 
     private fun status(t: String): IntentResult? {
@@ -136,7 +208,7 @@ class IntentRouter {
         val topic = when {
             has(t, "help|em cheyagalav|em chestav|what can you do") -> return result(IntentType.HELP)
             has(t, "time entha|enta time|entha time|what time|what is the time|time cheppu") -> return result(IntentType.TIME)
-            has(t, "ela unna\\w*|how are you") -> "how"
+            has(t, "ela unna\\w*|unava|unnava|how are you|are you there") -> "how"
             has(t, "bagunna\\w*|baagunna\\w*") -> "good"
             has(t, "bore|boar|tired|alasipoy\\w*|sad|baadha\\w*|badha\\w*") -> "low"
             has(t, "thanks|thank you|thank yoo") -> "thanks"

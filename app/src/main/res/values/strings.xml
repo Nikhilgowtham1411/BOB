@@ -1,4 +1,6 @@
 <resources>
     <!-- Placeholder until the owner picks a name. -->
     <string name="app_name">BOB</string>
+    <string name="bob_overlay_service">BOB floating assistant</string>
+    <string name="bob_accessibility_description">Shows the BOB bubble over other apps. When you give a command, BOB reads the screen and taps or types inside Instagram, YouTube or WhatsApp, and can go back or swipe. It presses WhatsApp Send only when you ask to send a message. It never presses call, pay or delete.</string>
 </resources>

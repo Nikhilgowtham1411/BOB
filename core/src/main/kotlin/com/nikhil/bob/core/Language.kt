@@ -8,14 +8,21 @@ data class Normalized(val original: String, val text: String, val negated: Boole
 
 object LanguageNormalizer {
     private val variants = listOf(
-        "cheyyi|cheyi|chei|cheyyandi|cheyandi" to "chey",
-        "opan|oapen" to "open",
+        "cheyyi|cheyi|chei|cheyyandi|cheyandi|cheyy|chedy|chesy|chye" to "chey",
+        "opan|oapen|opn|opne|oepn|opem|oprn|ope|opeen" to "open",
+        "instgram|instagarm|instagam|intagram|instragram|instagrm" to "instagram",
+        "watsap|whatsap|whatsup|wathsapp" to "whatsapp",
+        "yutube|youtbe|utube|you tube" to "youtube",
         "kaal" to "call",
         "taimar" to "timer",
         "alaaram|alaram" to "alarm",
         "bijee|bizee" to "busy",
         "vadhu|vaddhu|oddu|oddhu" to "vaddu",
         "mesej|mesaj|msg" to "message",
+        "vaatsaap|vaatsap|vatsap|watsapp|whats app" to "whatsapp",
+        "instaagraam|insta" to "instagram",
+        "yootyoob|yootyub|youtub" to "youtube",
+        "adhi|daanni|dhaanni|daanini" to "adi",
     ).map { (from, to) -> Regex("(?<![\\p{L}\\p{N}])(?:$from)(?![\\p{L}\\p{N}])") to to }
 
     // Explicit verb stems: a bare "-aku" suffix would also match "naaku".

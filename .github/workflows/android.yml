@@ -18,20 +18,67 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Keeps the debug signature stable between runs so updates install over the old app.
       - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
+        with: { path: ~/bob-debug.keystore, key: bob-signing-v2 }
+      - name: Create the signing key once
+        run: |
+          test -f ~/bob-debug.keystore || keytool -genkeypair -keystore ~/bob-debug.keystore -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=BOB Debug"
       - run: ./gradlew :core:test :app:lintDebug :app:assembleDebug --stacktrace
-      - name: Verify the APK has no INTERNET permission
+        env:
+          BOB_KEYSTORE: /home/runner/bob-debug.keystore
+          # The phone build carries only the phone's native libraries.
+          BOB_ABI: arm64-v8a
+      - name: Show the signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256
+      - name: Verify the APK asks only for the expected permissions
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee perms.txt
-          ! grep -q 'android.permission.INTERNET' perms.txt
+          extra=$(grep '^uses-permission' perms.txt | grep -vE "RECORD_AUDIO|SET_ALARM|READ_CONTACTS|SEND_SMS|CALL_PHONE|DYNAMIC_RECEIVER" || true)
+          test -z "$extra"
       - run: cp app/build/outputs/apk/debug/app-debug.apk bob-debug.apk
       - uses: actions/upload-artifact@v4
         with: { name: bob-debug, path: bob-debug.apk }
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-api${{ matrix.api }}', path: screens/ }
+
+  publish:
+    needs: [build, emulator]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: bob-debug }
       - name: Publish test APK
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete test-build --yes --cleanup-tag || true
           gh release create test-build bob-debug.apk --prerelease --target "$GITHUB_SHA" \
