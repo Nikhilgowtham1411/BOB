@@ -119,6 +119,15 @@ For every meaningful change, add a newest-first dated entry containing:
 - Known issues, follow-up tasks and any coordination needed.
 
 ## Change log
+### 2026-12-24 — ChatGPT: Retro-Future BOB UI and zero-extra-tap launch
+- Branch: `chatgpt/retrofuture-ui`, based on `claude/assistant-v2`.
+- Files changed: `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`, `app/src/main/kotlin/com/nikhil/bob/app/BobOverlayService.kt`, and this log.
+- Reworked the default chat surface into a midnight/neon cyan-violet interface with a BOB status header, status chips, welcome panel, differentiated message bubbles and a single bottom composer with mic/send controls. Existing Brain state, send/listen/stop, pending-action confirmation, status updates and Settings navigation are retained.
+- Launcher still opens directly into ChatScreen; no welcome wizard, mode picker or extra in-app setup step. Android's first-use microphone permission remains an OS prompt when Mic is tapped.
+- Updated floating bubble and popup styling. No dependencies added; Settings content retained.
+- Verification: pending GitHub Actions build/lint/tests. No local Android build or physical-device visual test was run here.
+- Follow-up: verify density, keyboard and overlay behavior on the owner's phone.
+
 
 ### 2026-12-23 — Claude — compound navigation commands, Instagram DM button
 
