@@ -57,7 +57,7 @@ class BobOverlayService : AccessibilityService() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(-1)
-            background = rounded(0xFF6842A6.toInt(), 28)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFD18BFF.toInt(), 0xFF55E7FF.toInt())).apply { shape = GradientDrawable.OVAL; setStroke(dp(2), 0xFFB8F5FF.toInt()) }
             contentDescription = "Open BOB assistant"
             isClickable = true
         }
@@ -147,7 +147,7 @@ class BobOverlayService : AccessibilityService() {
         }.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(10))
-            background = rounded(0xF21C1826.toInt(), 20)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF2182540.toInt(), 0xF20A1020.toInt())).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xFF55E7FF.toInt()) }
             addView(row(weighted(state), button("App") { openApp(false) }, button("✕") { closePanel() }))
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, dp(170)))
             addView(notice)
