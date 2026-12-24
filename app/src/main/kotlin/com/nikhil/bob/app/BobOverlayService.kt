@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -45,20 +44,16 @@ class BobOverlayService : AccessibilityService() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
     private fun showBubble() {
         if (bubble != null) return
         val view = TextView(this).apply {
             text = "BOB"
             textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(-1)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFD18BFF.toInt(), 0xFF55E7FF.toInt())).apply { shape = GradientDrawable.OVAL; setStroke(dp(2), 0xFFB8F5FF.toInt()) }
+            setTextColor(CYAN)
+            setShadowLayer(14f, 0f, 0f, PINK)
+            background = CutDrawable(0xFF2A0E55.toInt(), 0xFF07021A.toInt(), CYAN, dp(16).toFloat(), dp(2).toFloat())
             contentDescription = "Open BOB assistant"
             isClickable = true
         }
@@ -108,12 +103,20 @@ class BobOverlayService : AccessibilityService() {
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        setTextColor(CYAN)
+        stateListAnimator = null
+        minWidth = dp(52)
+        minimumWidth = dp(52)
+        setPadding(dp(10), 0, dp(10), 0)
+        background = CutDrawable(0xFF2A0E55.toInt(), 0xFF140A2E.toInt(), PINK, dp(10).toFloat(), dp(1).toFloat())
         setOnClickListener { onClick() }
     }
 
     private fun label(size: Float, color: Int) = TextView(this).apply {
         textSize = size
         setTextColor(color)
+        typeface = Typeface.MONOSPACE
     }
 
     private fun row(vararg views: View) = LinearLayout(this).apply { views.forEach { addView(it) } }
@@ -122,8 +125,8 @@ class BobOverlayService : AccessibilityService() {
 
     private fun openPanel() {
         if (panel != null) return
-        val state = label(16f, -1)
-        val chat = label(15f, -1)
+        val state = label(16f, CYAN).apply { setShadowLayer(12f, 0f, 0f, PINK) }
+        val chat = label(14f, 0xFFF4ECFF.toInt())
         val notice = label(13f, 0xFFFFB4AB.toInt())
         val summary = label(14f, 0xFFD7B8FF.toInt())
         val confirm = LinearLayout(this).apply {
@@ -134,7 +137,10 @@ class BobOverlayService : AccessibilityService() {
         val input = EditText(this).apply {
             hint = "Type chey..."
             setTextColor(-1)
-            setHintTextColor(0xFFAAAAAA.toInt())
+            setHintTextColor(0xFFB7A6E0.toInt())
+            typeface = Typeface.MONOSPACE
+            background = CutDrawable(0xFF140A2E.toInt(), 0xFF140A2E.toInt(), CYAN, dp(10).toFloat(), dp(1).toFloat())
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             contentDescription = "Message to BOB"
             maxLines = 3
         }
@@ -149,7 +155,7 @@ class BobOverlayService : AccessibilityService() {
         }.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(10))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF2182540.toInt(), 0xF20A1020.toInt())).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xFF55E7FF.toInt()) }
+            background = CutDrawable(0xFA1B0840.toInt(), 0xFA07021A.toInt(), CYAN, dp(22).toFloat(), dp(2).toFloat())
             addView(row(weighted(state), button("App") { openApp(false) }, button("✕") { closePanel() }))
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, dp(170)))
             addView(notice)
@@ -241,6 +247,9 @@ class BobOverlayService : AccessibilityService() {
     }
 
     companion object {
+        private val CYAN = 0xFF2DF9FF.toInt()
+        private val PINK = 0xFFFF3DAE.toInt()
+
         var instance: BobOverlayService? = null
             private set
     }

@@ -119,6 +119,14 @@ For every meaningful change, add a newest-first dated entry containing:
 - Known issues, follow-up tasks and any coordination needed.
 
 ## Change log
+### 2026-12-24 — Claude — full retro-futuristic redesign
+
+**Why:** the owner asked for the whole UI to change.
+
+**Changes:** new `app/Retro.kt` (palette, monospace type, sunset-and-grid background with scanlines, cut-corner drawable). `MainActivity.kt`: rotating hexagon core, neon header, terminal-style messages, cut-corner chips, input, settings panels. `BobOverlayService.kt`: popup and bubble in the same style. New launcher icon. Animations run only while BOB is busy. Behaviour and accessibility labels are unchanged.
+
+**Checks:** CI for this commit. **Not verified:** the look itself; no screenshot has been reviewed.
+
 ### 2026-12-24 — Claude — on-device model, stable signing, visible version
 
 **Why:** the owner saw no real improvement. His screenshot shows the latest UI installed, and two typed commands failing: "Opn Instagram and go to dms" and "Instagram open CHESI" (both fixed here, with other common typos of open/Instagram/WhatsApp/YouTube). Separately, found that the workflow cached `~/.android/debug.keystore`, which did not exist on the runner, so no cache was ever saved and every APK had a new signature. A new APK could not install over the old one.

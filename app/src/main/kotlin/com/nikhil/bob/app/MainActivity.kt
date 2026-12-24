@@ -11,12 +11,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,8 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +36,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,16 +52,15 @@ import com.nikhil.bob.BuildConfig
 import com.nikhil.bob.core.Channel
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Status
+import kotlin.math.cos
+import kotlin.math.sin
 
-// Retro-future palette: deep navy, cyan and violet.
-private val Night = Color(0xFF050914)
-private val Panel = Color(0xFF10182A)
-private val Edge = Color(0xFF2B4564)
-private val Cyan = Color(0xFF55E7FF)
-private val Violet = Color(0xFFD18BFF)
-private val Ink = Color(0xFFEAF4FF)
-private val Dim = Color(0xFFA9BCDB)
-private val Danger = Color(0xFFFF8A9B)
+private val Panel = Neon.Panel
+private val Cyan = Neon.Cyan
+private val Pink = Neon.Pink
+private val Ink = Neon.Ink
+private val Dim = Neon.Dim
+private val Danger = Neon.Danger
 
 class MainActivity : ComponentActivity() {
     private val vm by lazy { Brain.get(this) }
@@ -76,14 +76,13 @@ class MainActivity : ComponentActivity() {
         val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
         if (intent.getBooleanExtra(ASK_MIC, false)) askMic.launch(Manifest.permission.RECORD_AUDIO)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Cyan, onPrimary = Color(0xFF00151B), secondary = Violet, background = Night,
-                    surface = Panel, onSurface = Ink, surfaceVariant = Color(0xFF18243A), onSurfaceVariant = Dim,
-                    error = Danger, onBackground = Ink,
-                ),
-            ) {
-                Surface(Modifier.fillMaxSize(), color = Night) {
+            MaterialTheme(colorScheme = Neon.colors, typography = Neon.type) {
+                Surface(Modifier.fillMaxSize(), color = Neon.Night) {
+                    RetroBackground(
+                        busy = vm.thinking || vm.state == SessionState.LISTENING || vm.state == SessionState.SPEAKING ||
+                            vm.state == SessionState.EXECUTING,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     var settings by rememberSaveable { mutableStateOf(false) }
                     val request = vm.permissionRequest
                     LaunchedEffect(request) {
@@ -132,34 +131,45 @@ private fun status(state: SessionState) = when (state) {
     SessionState.ERROR -> "Avvaledu"
 }
 
-/** The BOB mark. It pulses only while something is happening. */
+/** The BOB core: two hexagon rings that turn while something is happening. */
 @Composable
-private fun Orb(state: SessionState) {
-    val busy = state == SessionState.LISTENING || state == SessionState.EXECUTING || state == SessionState.SPEAKING
-    val pulse = if (busy) {
-        rememberInfiniteTransition(label = "orb").animateFloat(
-            0.88f, 1.08f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse",
-        ).value
+private fun Core(busy: Boolean) {
+    val still = remember { mutableFloatStateOf(0f) }
+    val angle: State<Float> = if (busy) {
+        rememberInfiniteTransition(label = "core")
+            .animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "spin")
     } else {
-        1f
+        still
     }
-    Box(
-        Modifier.size(44.dp).scale(pulse).background(Brush.linearGradient(listOf(Violet, Cyan)), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { Text("✦", color = Night, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+    Canvas(Modifier.size(52.dp)) {
+        fun hexagon(radius: Float, turn: Float, color: Color, width: Float) {
+            val path = Path()
+            for (i in 0..6) {
+                val a = Math.toRadians((i * 60 + turn).toDouble())
+                val x = center.x + radius * cos(a).toFloat()
+                val y = center.y + radius * sin(a).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color.copy(alpha = 0.3f), style = Stroke(width * 3))
+            drawPath(path, color, style = Stroke(width))
+        }
+        hexagon(size.minDimension * 0.46f, angle.value, Cyan, 2.dp.toPx())
+        hexagon(size.minDimension * 0.30f, -angle.value * 2, Pink, 2.dp.toPx())
+        drawCircle(Neon.Sun, size.minDimension * 0.09f)
+    }
 }
 
 @Composable
 private fun Chip(text: String, selected: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) Color(0xFF173849) else Panel,
-        border = BorderStroke(1.dp, if (selected) Cyan else Edge),
+        shape = Neon.smallCut,
+        color = if (selected) Color(0xFF3B1466) else Panel,
+        border = BorderStroke(1.dp, if (selected) Pink else Cyan.copy(alpha = 0.55f)),
     ) {
         Text(
             text, Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-            color = if (selected) Cyan else Dim, style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Ink else Cyan, style = MaterialTheme.typography.labelLarge,
         )
     }
 }
@@ -185,17 +195,21 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Orb(vm.state)
+            Core(vm.thinking || vm.state == SessionState.LISTENING || vm.state == SessionState.SPEAKING || vm.state == SessionState.EXECUTING)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("BOB ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    if (vm.thinking) "AI alochisthundi..." else status(vm.state), style = MaterialTheme.typography.labelMedium,
+                    "B.O.B", color = Ink, fontWeight = FontWeight.Black, letterSpacing = 6.sp,
+                    style = MaterialTheme.typography.headlineMedium.copy(shadow = Neon.glow(Pink)),
+                )
+                Text(
+                    "v${BuildConfig.VERSION_NAME} // " + (if (vm.thinking) "AI alochisthundi..." else status(vm.state)),
+                    style = MaterialTheme.typography.labelSmall,
                     color = if (vm.state == SessionState.ERROR) Danger else Cyan,
                 )
             }
             TextButton(onClick = openSettings, modifier = Modifier.semantics { contentDescription = "Settings" }) {
-                Text("⚙", fontSize = 24.sp, color = Violet)
+                Text("⚙", fontSize = 26.sp, color = Pink)
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,16 +217,20 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
         }
         if (messages.isEmpty()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Cheppu. Em cheyyali?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "> CHEPPU_", color = Cyan, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineMedium.copy(shadow = Neon.glow(Cyan)),
+                )
+                Text("Em cheyyali?", color = Ink)
                 if (!vm.modelReady) {
                     Chip("AI brain inka ledu. Add cheyyadaniki nokku", selected = true) { openSettings() }
                 }
                 Text("Tap chesi try chey:", color = Dim)
                 // Every example runs a real, harmless command.
                 listOf("torch on", "5 minutes timer", "open downloads", "youtube open chey", "help").forEach { example ->
-                    Chip(example) { vm.send(example) }
+                    Chip("▶ $example") { vm.send(example) }
                 }
-                Text("Messages ki: \"send hello to Amma\", \"Rahul ki late avthundi ani cheppu\"", color = Violet)
+                Text("Messages ki: \"send hello to Amma\", \"Rahul ki late avthundi ani cheppu\"", color = Pink)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,19 +249,20 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
             OutlinedTextField(
                 input, { input = it }, Modifier.weight(1f),
                 placeholder = { Text("Ask BOB anything...", color = Dim) },
-                maxLines = 4, shape = RoundedCornerShape(26.dp),
+                maxLines = 4, shape = Neon.cut,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { submit() }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Panel, unfocusedContainerColor = Panel,
-                    focusedBorderColor = Cyan, unfocusedBorderColor = Edge,
+                    focusedBorderColor = Cyan, unfocusedBorderColor = Pink,
                 ),
             )
             Spacer(Modifier.width(8.dp))
             // One button: send what is typed, stop what is happening, or start the mic.
             val label = if (input.isNotBlank()) "Send" else if (busy) "Stop" else "Mic"
             Box(
-                Modifier.size(58.dp).background(Brush.linearGradient(listOf(Violet, Cyan)), CircleShape)
+                Modifier.size(60.dp).background(Brush.verticalGradient(listOf(Neon.Sun, Pink)), Neon.cut)
+                    .border(2.dp, Cyan, Neon.cut)
                     .clickable {
                         when (label) {
                             "Send" -> submit()
@@ -252,32 +271,30 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
                         }
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = Night, fontWeight = FontWeight.Bold) }
+            ) { Text(label.uppercase(), color = Neon.Night, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
 
 @Composable
 private fun Bubble(m: Message) {
-    val shape = RoundedCornerShape(
-        topStart = 20.dp, topEnd = 20.dp,
-        bottomStart = if (m.fromUser) 20.dp else 6.dp, bottomEnd = if (m.fromUser) 6.dp else 20.dp,
-    )
+    val accent = if (m.fromUser) Pink else Cyan
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
-        Text(
-            m.text,
-            Modifier.fillMaxWidth(0.86f).wrapContentWidth(if (m.fromUser) Alignment.End else Alignment.Start)
-                .background(if (m.fromUser) Color(0xFF2A3570) else Panel, shape)
-                .border(1.dp, if (m.fromUser) Color(0xFF5865A8) else Edge, shape)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(
+            Modifier.fillMaxWidth(0.88f).wrapContentWidth(if (m.fromUser) Alignment.End else Alignment.Start)
+                .background(if (m.fromUser) Color(0xEB3A0F4F) else Panel, Neon.cut)
+                .border(1.dp, accent.copy(alpha = 0.8f), Neon.cut)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+        ) {
+            Text(if (m.fromUser) "YOU >" else "BOB >", color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(m.text, color = Ink, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
 @Composable
 private fun Confirm(text: String, yes: () -> Unit, no: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().border(1.dp, Neon.Sun, Neon.cut), shape = Neon.cut) {
         Column(Modifier.padding(12.dp)) {
             Text(text)
             Row {
@@ -291,11 +308,14 @@ private fun Confirm(text: String, yes: () -> Unit, no: () -> Unit) {
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp))
-            .border(1.dp, Edge, RoundedCornerShape(20.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(Panel, Neon.cut)
+            .border(1.dp, Cyan.copy(alpha = 0.6f), Neon.cut).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Cyan, fontWeight = FontWeight.Bold)
+        Text(
+            "// ${title.uppercase()}", color = Pink, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium.copy(shadow = Neon.glow(Pink)),
+        )
         content()
     }
 }
