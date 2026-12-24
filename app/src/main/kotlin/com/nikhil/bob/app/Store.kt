@@ -17,24 +17,16 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** [private] messages are never sent to the AI model. */
+/** [private] messages are never given to a model. */
 data class Message(val fromUser: Boolean, val text: String, val private: Boolean = false)
 
 data class Settings(
     val speakReplies: Boolean = true,
     val continuous: Boolean = false,
-    val systemRecognizer: Boolean = false,
     val voice: String = "",
     val rate: Float = 1f,
     val pitch: Float = 1f,
-    val aiEnabled: Boolean = false,
-    val apiKey: String = "",
-    val model: String = DEFAULT_MODEL,
-) {
-    companion object {
-        const val DEFAULT_MODEL = "gemini-3.8-flash"
-    }
-}
+)
 
 data class Data(
     val messages: List<Message> = emptyList(),
@@ -43,8 +35,7 @@ data class Data(
     val status: Status = Status.FREE,
     val settings: Settings = Settings(),
 ) {
-    /** The API key is left out of exports. */
-    fun toJson(includeSecrets: Boolean = true): JSONObject = JSONObject()
+    fun toJson(): JSONObject = JSONObject()
         .put("messages", JSONArray(messages.map { JSONObject().put("u", it.fromUser).put("t", it.text).put("p", it.private) }))
         .put(
             "memories",
@@ -61,10 +52,7 @@ data class Data(
         .put(
             "settings",
             JSONObject().put("speak", settings.speakReplies).put("continuous", settings.continuous)
-                .put("systemRecognizer", settings.systemRecognizer)
-                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble())
-                .put("ai", settings.aiEnabled).put("model", settings.model)
-                .put("apiKey", if (includeSecrets) settings.apiKey else ""),
+                .put("voice", settings.voice).put("rate", settings.rate.toDouble()).put("pitch", settings.pitch.toDouble()),
         )
 
     companion object {
@@ -85,10 +73,8 @@ data class Data(
                 o.getBoolean("memoryPaused"),
                 Status.valueOf(o.getString("status")),
                 Settings(
-                    s.getBoolean("speak"), s.getBoolean("continuous"), s.getBoolean("systemRecognizer"),
-                    s.getString("voice"),
+                    s.getBoolean("speak"), s.getBoolean("continuous"), s.getString("voice"),
                     s.getDouble("rate").toFloat(), s.getDouble("pitch").toFloat(),
-                    s.optBoolean("ai"), s.optString("apiKey"), s.optString("model", Settings.DEFAULT_MODEL),
                 ),
             )
         }

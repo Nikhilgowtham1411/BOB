@@ -67,21 +67,18 @@ class Voice(
     }
 
     /**
-     * Uses Android's system RecognitionService API (available since API 8).
-     * Do not require the API-31 on-device factory: many supported devices do not
-     * ship an on-device recognizer. EXTRA_PREFER_OFFLINE is a preference only;
-     * the installed service decides whether it can honor it.
+     * Only Android's on-device recognizer (Android 12+) is used. The default recognizer may send audio
+     * to a server, so there is deliberately no fallback to it.
      */
-    fun listen(useSystemRecognizer: Boolean) {
+    fun listen() {
         stop()
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            onError("Ee phone lo speech recognition service install/enable cheyyali. Google app/Speech Services update chesi malli try chey.")
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            onError("Ee phone lo offline speech recognition ledu, anduke mic off. Audio bayataki pampanu. Type chey.")
             return
         }
-
-        val r = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }
+        val r = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
             .getOrElse {
-                onError("Speech service start avvaledu. Phone restart chesi Speech Services update chey.")
+                onError("Offline speech service start avvaledu. Type chey.")
                 return
             }
         recognizer = r
@@ -109,7 +106,7 @@ class Voice(
                         SpeechRecognizer.ERROR_CLIENT -> "Voice session stop ayyindi. Mic malli tap chey."
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission allow cheyyali."
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                            "Speech service network reach avvaledu. Internet check chey leda offline speech pack install chey."
+                            "Offline speech pack ledu. Phone speech settings lo offline language download chey."
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             "Nee voice clear ga detect kaaledu. Konchem daggara ga, slow ga matladu."
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service busy ga undi. Oka second tarvatha try chey."
@@ -134,9 +131,7 @@ class Voice(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "te-IN")
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "te-IN")
             .putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            // This is a preference, not a guarantee. The system speech provider
-            // may still use its network service; Settings explains this to users.
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !useSystemRecognizer)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
 
         runCatching { r.startListening(intent) }.onFailure {

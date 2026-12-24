@@ -120,6 +120,18 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-24 — Claude — remove cloud AI and network access (owner's privacy decision, 2026-12-23)
+
+**Why:** the owner does not authorise external AI APIs or any off-device speech.
+
+**Changes:** deleted `app/.../Gemini.kt` and its settings/key storage; manifest removes `INTERNET` and `ACCESS_NETWORK_STATE`; `Voice.kt` uses only `createOnDeviceSpeechRecognizer` (Android 12+, mic is off otherwise); CI permission allow-list no longer includes `INTERNET`; new `docs/PRIVACY.md`. `core`'s model hooks (`needsModel`, `ModelCommand`) stay for a future on-device model.
+
+**Alternatives rejected:** keeping Gemini as an off-by-default option (needs `INTERNET`); `EXTRA_PREFER_OFFLINE` on the default recognizer (only a preference).
+
+**Impact:** `docs/ARCHITECTURE.md` mentions of cloud models are superseded by `docs/PRIVACY.md`. PR #11 offers network TTS voices, which conflicts with this rule and should not be merged as is.
+
+**Checks:** CI for this commit.
+
 ### 2026-12-23 — Claude — compound navigation commands, Instagram DM button
 
 **Why:** on Nikhil's phone, "insta open chedy dms open chey I want to check who texts" got the generic not-understood reply.

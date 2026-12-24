@@ -175,7 +175,6 @@ class BobOverlayService : AccessibilityService() {
         }
         render = {
             state.text = when {
-                brain.thinking -> "BOB · alochisthunna..."
                 brain.state == SessionState.LISTENING -> "BOB · vintunna..."
                 brain.state == SessionState.SPEAKING -> "BOB · matladuthunna..."
                 brain.state == SessionState.EXECUTING -> "BOB · chesthunna..."

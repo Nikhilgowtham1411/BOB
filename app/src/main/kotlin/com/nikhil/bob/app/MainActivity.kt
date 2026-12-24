@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Status
@@ -116,7 +115,6 @@ private fun ChatScreen(vm: Brain, openSettings: () -> Unit) {
                 }
             }
         }
-        if (vm.thinking) Text("Alochisthunna...")
         vm.notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (denied) Text("Mic permission ledu. Type cheyyachu, leda phone settings lo allow chey.")
         vm.pending?.let { Confirm(it.summary, vm::confirm, vm::cancel) }
@@ -168,7 +166,7 @@ private fun SettingsScreen(vm: Brain, back: () -> Unit) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             exportNote = runCatching {
-                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(vm.data.toJson(includeSecrets = false).toString(2).toByteArray()) }
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(vm.data.toJson().toString(2).toByteArray()) }
                 "Export ayyindi."
             }.getOrDefault("Export fail ayyindi.")
         }
@@ -193,33 +191,10 @@ private fun SettingsScreen(vm: Brain, back: () -> Unit) {
             },
         )
         HorizontalDivider()
-        Text("AI conversation (optional)", style = MaterialTheme.typography.titleLarge)
-        Toggle("Gemini AI vaadu", "Off unte BOB antha phone lone, fixed commands matrame.", s.aiEnabled) { v -> set { it.copy(aiEnabled = v) } }
-        if (s.aiEnabled) {
-            Text(
-                "Artham kaani messages, recent chat (memory, numbers, messages kakunda) Google ki velthayi. " +
-                    "Free key aithe Google aa data ni products improve cheyyadaniki vaadutundi, reviewers chadavachu. " +
-                    "Sensitive vishayalu cheppaku. Free key: aistudio.google.com → Get API key.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-                s.apiKey, { v -> set { it.copy(apiKey = v.trim()) } }, Modifier.fillMaxWidth(),
-                label = { Text("Gemini API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-            )
-            OutlinedTextField(
-                s.model, { v -> set { it.copy(model = v.trim()) } }, Modifier.fillMaxWidth(),
-                label = { Text("Model") }, singleLine = true,
-            )
-        }
-        HorizontalDivider()
         Text("Voice", style = MaterialTheme.typography.titleLarge)
         Toggle("Replies matladali", "", s.speakReplies) { v -> set { it.copy(speakReplies = v) } }
         Toggle("Continuous session", "Reply tarvatha malli vintundi. Stop tho aapu.", s.continuous) { v -> set { it.copy(continuous = v) } }
-        Toggle(
-            "Prefer online speech service",
-            "Off unte offline recognition prefer chestundi. Phone speech provider batti audio network ki vellachu.",
-            s.systemRecognizer,
-        ) { v -> set { it.copy(systemRecognizer = v) } }
+        Text("Mic phone lo unna offline speech recognition ne vaadutundi (Android 12+).")
         Text("Speed %.1f".format(s.rate))
         Slider(s.rate, { v -> set { it.copy(rate = v) } }, valueRange = 0.5f..2f)
         Text("Pitch %.1f".format(s.pitch))
@@ -238,7 +213,7 @@ private fun SettingsScreen(vm: Brain, back: () -> Unit) {
 
         HorizontalDivider()
         Text("Privacy", style = MaterialTheme.typography.titleLarge)
-        Text("AI off unte BOB internet vaadadu. Voice recognition Android system speech provider dwara jarugutundi; provider settings batti audio network ki vellachu. Local app data encrypted ga untundi.")
+        Text("BOB ki internet permission ledu. Data ee phone lo encrypted ga untundi. Speech/TTS phone lo unna engines chestayi; vaati privacy settings vaatiki untayi.")
         Toggle("Memory pause", "Kotha facts save cheyyadu.", data.memoryPaused) { v -> vm.update { it.copy(memoryPaused = v) } }
         Text("Gurthunnavi (${data.memories.size})")
         data.memories.forEach { item ->

@@ -12,18 +12,16 @@ import com.nikhil.bob.core.ActionResult
 import com.nikhil.bob.core.ActionStatus
 import com.nikhil.bob.core.AssistantOrchestrator
 import com.nikhil.bob.core.AssistantTurn
-import com.nikhil.bob.core.Line
 import com.nikhil.bob.core.InMemoryRepository
 import com.nikhil.bob.core.MemoryRepository
 import com.nikhil.bob.core.SessionEvent
 import com.nikhil.bob.core.SessionState
 import com.nikhil.bob.core.Source
 import com.nikhil.bob.core.UserInput
-import kotlin.concurrent.thread
 
 /**
  * The single assistant shared by the app screen and the floating bubble, so both show one conversation.
- * Main thread only, apart from the model request.
+ * Main thread only.
  */
 class Brain private constructor(private val context: Context) {
     private val store = Store(context)
@@ -34,8 +32,6 @@ class Brain private constructor(private val context: Context) {
     var state by mutableStateOf(SessionState.IDLE)
         private set
     var pending by mutableStateOf<ActionProposal?>(null)
-        private set
-    var thinking by mutableStateOf(false)
         private set
     var notice by mutableStateOf(if (store.unreadable) "Saved data chadavaleka poyanu. Settings lo delete chesthe fresh start." else null)
         private set
@@ -90,40 +86,9 @@ class Brain private constructor(private val context: Context) {
         if (input.isBlank()) return
         if (source == Source.TEXT) stop()
         notice = null
-        thinking = false
         val turn = assistant.handle(UserInput(input, source, System.currentTimeMillis()))
         add(Message(true, input, turn.private))
-        val settings = data.settings
-        if (turn.needsModel && !turn.private && settings.aiEnabled && settings.apiKey.isNotBlank()) {
-            askModel(turn)
-        } else {
-            deliver(turn)
-        }
-    }
-
-    private fun askModel(turn: AssistantTurn) {
-        val settings = data.settings
-        // A private line is filtered out, so never ask about one.
-        val history = data.messages
-        thinking = true
-        pending = null
-        state = turn.state
-        changed()
-        thread {
-            val result = runCatching { Gemini.ask(settings.apiKey, settings.model, history) }
-            main.post {
-                val answer = result.getOrNull()
-                val next = if (answer != null) {
-                    assistant.acceptModel(turn.turnId, answer.line, answer.command)
-                } else {
-                    // Fall back to the offline reply, but only if the user has not moved on.
-                    assistant.acceptModel(turn.turnId, Line(turn.replyText, turn.speechText), null)
-                } ?: return@post
-                thinking = false
-                result.exceptionOrNull()?.let { notice = it.message?.takeIf { m -> m.startsWith("AI") } ?: "AI ki connect avvaledu. Internet check chey." }
-                deliver(next)
-            }
-        }
+        deliver(turn)
     }
 
     private fun add(message: Message) = update { it.copy(messages = (it.messages + message).takeLast(200)) }
@@ -155,7 +120,7 @@ class Brain private constructor(private val context: Context) {
                 handsFree = false
                 event(SessionEvent.NEEDS_CONFIRMATION)
             }
-            handsFree && data.settings.continuous -> voice.listen(data.settings.systemRecognizer)
+            handsFree && data.settings.continuous -> voice.listen()
             else -> {
                 handsFree = false
                 // Without speech nothing else would end the turn.
@@ -169,7 +134,7 @@ class Brain private constructor(private val context: Context) {
         notice = null
         handsFree = true
         event(SessionEvent.MIC_START)
-        voice.listen(data.settings.systemRecognizer)
+        voice.listen()
     }
 
     fun stopListening() {
@@ -209,7 +174,6 @@ class Brain private constructor(private val context: Context) {
 
     fun cancel() {
         pending = null
-        thinking = false
         voice.stop()
         assistant.cancel()
         state = assistant.session.state
