@@ -120,6 +120,19 @@ For every meaningful change, add a newest-first dated entry containing:
 
 ## Change log
 
+### 2026-12-24 — ChatGPT: Telugu voice quality and recognition fallback (in progress)
+- Branch: `chatgpt/telugu-local-intelligence`, based on Claude's latest `claude/assistant-v2` commit `f097ad7`.
+- Files changed: `app/src/main/kotlin/com/nikhil/bob/app/Voice.kt`, `app/src/main/kotlin/com/nikhil/bob/app/MainActivity.kt`.
+- TTS: stopped filtering installed Telugu voices to offline-only. The previous filter hid network-backed voices that may sound more natural and caused fallback to English on some phones. BOB now lists all installed Telugu TTS voices, prefers an explicitly selected voice, then offline Telugu, then any Telugu voice, then Indian English. Added a shortcut to Android Text-to-Speech settings so the user can install/preview voice data.
+- Speech recognition: replaced hard-coded Telugu-only failure with a retry sequence: `te-IN` → `en-IN` for Romanized Tanglish → provider default language detection. This does not claim that every speech provider supports all three modes or that recognition is offline.
+- Important limitation: Android TTS quality is determined by the installed TTS engine and voice pack. This improves voice selection and accessibility but does not synthesize a new human voice. Truly natural neural Telugu speech needs a capable installed voice/model; no cloud TTS is silently enabled.
+- Intelligence direction researched: LiteRT-LM supports Android CPU/GPU local LLMs, including Qwen3-0.6B (~586 MB) and Gemma 4 E2B (~2.6 GB). For a lower-memory/older phone, Qwen3-0.6B is the sensible first local experiment, not a guarantee of expert Telugu reasoning. The model must be downloaded by the user inside BOB (not bundled in APK); engine initialization belongs on a single background executor; raw notification contents must never enter persistent chat or an external model.
+- Notification summarisation and local LLM runtime are **not implemented in this commit**. They remain explicit next milestones: add notification access + local inbox; summarize grouped notifications with the on-device model; add user-invoked knowledge lookup/tools with source-aware answers; maintain action confirmation and private-data isolation.
+- Verification: no local Gradle build, Android lint, emulator or device test was run for these edits. CI must validate Kotlin/API compatibility. Realme 6 voice output must be auditioned by the owner; a code change cannot certify a voice as human-sounding.
+- References: Android TTS engine/voice data controls; Google LiteRT-LM Android Kotlin API and model guide. See the implementation review before integrating model dependencies.
+- Risks: retrying recognizer creates a fresh speech session; provider behavior differs by device. A real phone test is required for Telugu and Tanglish.
+ 
+
 ### 2026-12-23 — Claude — compound navigation commands, Instagram DM button
 
 **Why:** on Nikhil's phone, "insta open chedy dms open chey I want to check who texts" got the generic not-understood reply.
