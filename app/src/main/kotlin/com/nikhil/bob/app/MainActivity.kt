@@ -224,9 +224,16 @@ private fun SettingsScreen(vm: Brain, back: () -> Unit) {
         Slider(s.rate, { v -> set { it.copy(rate = v) } }, valueRange = 0.5f..2f)
         Text("Pitch %.1f".format(s.pitch))
         Slider(s.pitch, { v -> set { it.copy(pitch = v) } }, valueRange = 0.5f..2f)
+        Text(
+            "Natural Telugu voice kosam installed Telugu TTS voices anni list chesthunnam. Network voice quality better undochu; audio provider policy batti internet use avvachu.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(onClick = {
+            runCatching { context.startActivity(Intent(SystemSettings.ACTION_TTS_SETTINGS)) }
+        }) { Text("Open phone Text-to-Speech settings") }
         val voices = remember { vm.voices() }
         if (voices.isEmpty()) {
-            Text("Offline Telugu voice kanapadaledu. Phone TTS settings lo download chey.")
+            Text("Installed Telugu voice dorakaledu. TTS settings lo Telugu voice data install chey.")
         } else {
             (listOf("") + voices).forEach { name ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

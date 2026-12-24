@@ -43,18 +43,24 @@ class Voice(
         })
     }
 
-    /** Installed Telugu voices that work without a network. */
+    /**
+     * Every installed Telugu voice, including network-backed high-quality voices.
+     * Offline-only filtering made BOB silently fall back to a robotic English voice
+     * on devices whose best Telugu voice is provided by the network TTS engine.
+     */
     fun voices(): List<String> = runCatching {
         tts.voices.orEmpty()
-            .filter { it.locale.language == "te" && !it.isNetworkConnectionRequired }
-            .map { it.name }.sorted()
+            .filter { it.locale.language == "te" }
+            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
+            .map { it.name }
     }.getOrDefault(emptyList())
 
     fun speak(telugu: String, tanglish: String, settings: Settings): Boolean {
         if (!ready) return false
         val voice = runCatching {
-            val all = tts.voices.orEmpty().filter { !it.isNetworkConnectionRequired }
+            val all = tts.voices.orEmpty()
             all.firstOrNull { it.name == settings.voice }
+                ?: all.firstOrNull { it.locale.language == "te" && !it.isNetworkConnectionRequired }
                 ?: all.firstOrNull { it.locale.language == "te" }
                 ?: all.firstOrNull { it.locale == Locale("en", "IN") }
                 ?: all.firstOrNull { it.locale.language == "en" }
@@ -74,6 +80,18 @@ class Voice(
      */
     fun listen(useSystemRecognizer: Boolean) {
         stop()
+        startListening(useSystemRecognizer, "te-IN", allowFallback = true)
+    }
+
+    /**
+     * Telugu-first, then Indian English for Romanized Tanglish, then provider-default
+     * language detection. A language-pack error must not end the whole mic session.
+     */
+    private fun startListening(
+        useSystemRecognizer: Boolean,
+        locale: String?,
+        allowFallback: Boolean,
+    ) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("Ee phone lo speech recognition service install/enable cheyyali. Google app/Speech Services update chesi malli try chey.")
             return
@@ -103,6 +121,17 @@ class Voice(
                 if (!current()) return
                 recognizer?.destroy()
                 recognizer = null
+                if (allowFallback && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                    startListening(useSystemRecognizer, "en-IN", allowFallback = false)
+                    return
+                }
+                if (locale == "en-IN" &&
+                    (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                    startListening(useSystemRecognizer, null, allowFallback = false)
+                    return
+                }
                 onError(
                     when (error) {
                         SpeechRecognizer.ERROR_AUDIO -> "Mic audio access problem. Mic permission and phone mic check chey."
@@ -115,9 +144,9 @@ class Voice(
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service busy ga undi. Oka second tarvatha try chey."
                         SpeechRecognizer.ERROR_SERVER -> "Speech service server error. Konchem sepu tarvatha try chey."
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                            "Telugu recognition ee phone speech service lo support ledu. Speech Services lo Telugu language add chey."
+                            "Telugu/English recognition ee speech service lo support ledu. Phone Speech Services update chey."
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                            "Telugu speech pack download avvali. Phone speech settings lo Telugu install chey."
+                            "Telugu/English speech pack available ledu. Speech Services language settings check chey."
                         else -> "Voice recognition failed (code $error). Speech Services update chey."
                     },
                 )
@@ -131,13 +160,17 @@ class Voice(
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "te-IN")
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "te-IN")
             .putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            // This is a preference, not a guarantee. The system speech provider
-            // may still use its network service; Settings explains this to users.
+            // A locale-specific attempt helps Telugu; the next attempt is en-IN for
+            // Romanized Tanglish, followed by provider default language detection.
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !useSystemRecognizer)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .apply {
+                if (locale != null) {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+                }
+            }
 
         runCatching { r.startListening(intent) }.onFailure {
             r.destroy()
